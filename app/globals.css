@@ -76,36 +76,141 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-10px) scale(0.98);
-  transform-origin: top right;
-  transition: opacity 220ms ease, transform 220ms ease, visibility 220ms;
+  transform: translateY(-12px);
+  transition: opacity 240ms ease, transform 240ms ease, visibility 240ms;
+  scrollbar-width: none;
+}
+
+.mobile-navigation-panel::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-contact-cta {
+  display: grid;
+  grid-template-columns: 96px 20px;
+  justify-content: center;
+  gap: 8px;
+  width: 184px;
+  padding: 14px 0;
+}
+
+.mobile-contact-cta > span:nth-child(2) {
+  grid-column: 1;
+  justify-self: start;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.mobile-contact-cta > span:last-child {
+  grid-column: 2;
+  width: 24px;
+  height: 24px;
+  justify-self: center;
+}
+
+.mobile-contact-cta > span:last-child svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mobile-menu-toggle {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.mobile-menu-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    125deg,
+    rgba(45, 212, 191, 0.2),
+    rgba(59, 130, 246, 0.24),
+    rgba(168, 85, 247, 0.22),
+    rgba(45, 212, 191, 0.2)
+  );
+  background-size: 260% 260%;
+  opacity: 0.62;
+  pointer-events: none;
+  animation: mobile-menu-toggle-color 6s ease-in-out infinite;
+  transition: opacity 240ms ease;
+}
+
+.mobile-menu-toggle:hover::before,
+.mobile-menu-toggle[aria-expanded="true"]::before {
+  opacity: 0.95;
+}
+
+@keyframes mobile-menu-toggle-color {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 .mobile-navigation-panel.is-open {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
+}
+
+.mobile-navigation-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 88% 16%, rgba(32, 185, 148, 0.36), transparent 38%),
+    radial-gradient(ellipse at 12% 78%, rgba(59, 130, 246, 0.34), transparent 40%),
+    radial-gradient(ellipse at 55% 52%, rgba(139, 92, 246, 0.25), transparent 46%),
+    linear-gradient(155deg, #0b191f 0%, #09171d 58%, #0b191c 100%);
+  background-size: 180% 180%, 180% 180%, 180% 180%, 100% 100%;
 }
 
 @keyframes mobile-navigation-link-enter {
-  from { opacity: 0; transform: translateY(-6px); }
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mobile-navigation-panel.is-open .mobile-navigation-link {
-    animation: mobile-navigation-link-enter 260ms ease both;
+  .mobile-navigation-panel::before {
+    animation: mobile-navigation-ambient 12s ease-in-out infinite alternate;
   }
 
-  .mobile-navigation-panel.is-open .mobile-navigation-link:nth-child(2) { animation-delay: 35ms; }
-  .mobile-navigation-panel.is-open .mobile-navigation-link:nth-child(3) { animation-delay: 70ms; }
-  .mobile-navigation-panel.is-open .mobile-navigation-link:nth-child(4) { animation-delay: 105ms; }
+  .mobile-navigation-panel.is-open .mobile-navigation-link {
+      animation: mobile-navigation-link-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .mobile-navigation-panel.is-open .mobile-navigation-link:nth-child(2) { animation-delay: 70ms; }
+  .mobile-navigation-panel.is-open .mobile-navigation-link:nth-child(3) { animation-delay: 140ms; }
+  .mobile-navigation-panel.is-open .mobile-navigation-link:nth-child(4) { animation-delay: 210ms; }
+}
+
+@keyframes mobile-navigation-ambient {
+  from {
+    background-position: 0% 10%, 100% 90%, 10% 50%, 50% 50%;
+    opacity: 0.88;
+  }
+  to {
+    background-position: 100% 90%, 0% 10%, 90% 50%, 50% 50%;
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .mobile-menu-toggle::before {
+    animation: none;
+  }
+
   .mobile-navigation-panel {
     transition: none;
+  }
+
+  .mobile-navigation-panel::before {
+    animation: none;
   }
 }
 
