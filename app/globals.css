@@ -106,6 +106,7 @@ body {
   width: 24px;
   height: 24px;
   justify-self: center;
+  background-color: transparent;
 }
 
 .mobile-contact-cta > span:last-child svg {
@@ -128,8 +129,8 @@ body {
   background: linear-gradient(
     125deg,
     rgba(45, 212, 191, 0.2),
-    rgba(59, 130, 246, 0.24),
-    rgba(168, 85, 247, 0.22),
+    rgba(16, 185, 129, 0.26),
+    rgba(167, 243, 208, 0.2),
     rgba(45, 212, 191, 0.2)
   );
   background-size: 260% 260%;
@@ -164,8 +165,8 @@ body {
   pointer-events: none;
   background:
     radial-gradient(ellipse at 88% 16%, rgba(32, 185, 148, 0.36), transparent 38%),
-    radial-gradient(ellipse at 12% 78%, rgba(59, 130, 246, 0.34), transparent 40%),
-    radial-gradient(ellipse at 55% 52%, rgba(139, 92, 246, 0.25), transparent 46%),
+    radial-gradient(ellipse at 12% 78%, rgba(16, 185, 129, 0.3), transparent 40%),
+    radial-gradient(ellipse at 55% 52%, rgba(91, 224, 191, 0.18), transparent 46%),
     linear-gradient(155deg, #0b191f 0%, #09171d 58%, #0b191c 100%);
   background-size: 180% 180%, 180% 180%, 180% 180%, 100% 100%;
 }
@@ -175,9 +176,19 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes mobile-contact-icon-pulse {
+  0%, 100% { opacity: 0.88; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .mobile-navigation-panel::before {
     animation: mobile-navigation-ambient 12s ease-in-out infinite alternate;
+  }
+
+  .mobile-contact-cta > span:last-child svg {
+    animation: mobile-contact-icon-pulse 2.2s ease-in-out infinite;
+    transform-origin: center;
   }
 
   .mobile-navigation-panel.is-open .mobile-navigation-link {

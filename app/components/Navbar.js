@@ -204,7 +204,7 @@ export default function Navbar() {
         className={`mobile-navigation-panel fixed inset-x-0 bottom-0 top-[76px] z-[60] flex flex-col overflow-y-auto bg-[#0a171d] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 lg:hidden ${menuOpen ? "is-open" : ""}`}
       >
         <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col justify-center">
-          <div className="-translate-y-4 flex flex-col items-center border-b border-white/10 pb-3 text-center">
+          <div className="-translate-y-6 flex flex-col items-center border-b border-white/10 pb-3 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#83ddc7]">Menu</p>
             <p className="mt-2 text-sm text-white/55">Choose a page</p>
           </div>
