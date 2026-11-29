@@ -65,6 +65,8 @@ export default function Navbar() {
   useEffect(() => {
     if (!menuOpen) return;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const closeOnOutsideClick = (event) => {
       if (!headerRef.current?.contains(event.target)) setMenuOpen(false);
     };
@@ -86,6 +88,7 @@ export default function Navbar() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
       desktop.removeEventListener("change", closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
     };
   }, [menuOpen]);
 
@@ -111,7 +114,7 @@ export default function Navbar() {
   ));
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-50 border-b border-white/10 bg-[#0a171d]/95 text-white shadow-[0_8px_28px_rgba(4,17,22,0.12)] backdrop-blur-xl">
+    <header ref={headerRef} className="sticky top-0 z-50 border-b border-white/10 bg-[#0a171d]/95 text-white shadow-[0_8px_28px_rgba(4,17,22,0.12)]">
       <nav
         aria-label="Main navigation"
         className="mx-auto flex min-h-[76px] max-w-6xl items-center justify-between gap-5 px-5 md:px-8"
@@ -153,24 +156,41 @@ export default function Navbar() {
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             onClick={() => setMenuOpen((isOpen) => !isOpen)}
-            className={`grid h-10 w-10 place-items-center rounded-full border transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5be0bf] motion-reduce:transition-none ${menuOpen ? "border-[#5be0bf]/60 bg-[#5be0bf]/10 text-[#83e8cc]" : "border-white/15 text-white hover:border-[#5be0bf]/50 hover:text-[#83e8cc]"}`}
+            className={`mobile-menu-toggle grid h-11 w-11 place-items-center rounded-full border transition-[border-color,background-color,color,transform] duration-300 ease-in-out active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5be0bf] motion-reduce:transition-none ${menuOpen ? "border-[#5be0bf]/60 bg-[#5be0bf]/10 text-[#83e8cc]" : "border-white/15 text-white hover:border-[#5be0bf]/50 hover:text-[#83e8cc]"}`}
           >
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
-              className={`h-5 w-5 transition-transform duration-300 motion-reduce:transition-none ${menuOpen ? "rotate-90" : ""}`}
+              className="relative z-10 h-6 w-6 overflow-visible"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="2.2"
             >
-              {menuOpen ? (
-                <path strokeLinecap="round" d="m6 6 12 12M18 6 6 18" />
-              ) : (
+              <g
+                className={`transition-transform duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? "rotate-45" : ""}`}
+                style={{ transformBox: "view-box", transformOrigin: "center" }}
+              >
                 <path
+                  className={`transition-transform duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? "translate-y-[5px]" : ""}`}
                   strokeLinecap="round"
-                  d="M4 7h16M4 12h16M4 17h16"
+                  d="M3.5 7h17"
                 />
-              )}
+              </g>
+              <path
+                className={`origin-center transition-[transform,opacity] duration-200 ease-in-out motion-reduce:transition-none ${menuOpen ? "scale-x-0 opacity-0" : ""}`}
+                strokeLinecap="round"
+                d="M3.5 12h17"
+              />
+              <g
+                className={`transition-transform duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? "-rotate-45" : ""}`}
+                style={{ transformBox: "view-box", transformOrigin: "center" }}
+              >
+                <path
+                  className={`transition-transform duration-300 ease-in-out motion-reduce:transition-none ${menuOpen ? "-translate-y-[5px]" : ""}`}
+                  strokeLinecap="round"
+                  d="M3.5 17h17"
+                />
+              </g>
             </svg>
           </button>
         </div>
@@ -181,30 +201,32 @@ export default function Navbar() {
         aria-label="Mobile navigation"
         aria-hidden={!menuOpen}
         inert={!menuOpen}
-        className={`mobile-navigation-panel absolute left-5 right-5 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-[1.4rem] border border-[#347665]/60 bg-[#102820] p-3 shadow-[0_20px_55px_rgba(0,0,0,0.3)] sm:left-auto sm:right-8 sm:w-[min(26rem,calc(100%-4rem))] lg:hidden ${menuOpen ? "is-open" : ""}`}
+        className={`mobile-navigation-panel fixed inset-x-0 bottom-0 top-[76px] z-[60] flex flex-col overflow-y-auto bg-[#0a171d] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 lg:hidden ${menuOpen ? "is-open" : ""}`}
       >
-        <div className="flex items-center justify-between px-3 pb-3 pt-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#83ddc7]">Navigate</p>
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#5be0bf] shadow-[0_0_10px_rgba(91,224,191,0.6)]" />
-        </div>
-        <div className="grid gap-1">
+        <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col justify-center">
+          <div className="-translate-y-4 flex flex-col items-center border-b border-white/10 pb-3 text-center">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#83ddc7]">Menu</p>
+            <p className="mt-2 text-sm text-white/55">Choose a page</p>
+          </div>
+          <div className="mt-2 grid">
           {links.map(([label, href]) => (
             <Link
               key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
               onClick={() => setMenuOpen(false)}
-              className={`mobile-navigation-link group flex min-h-12 items-center justify-between gap-4 rounded-xl px-3 text-[15px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#5be0bf] motion-reduce:transition-none ${pathname === href ? "bg-[#5be0bf]/15 text-[#9bf1d7]" : "text-white/85 hover:bg-white/5 hover:text-white"}`}
+              className={`mobile-navigation-link group grid min-h-12 grid-cols-[96px_20px] items-center justify-center gap-2 border-b border-white/[0.07] px-1 text-xl font-semibold tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#5be0bf] motion-reduce:transition-none ${pathname === href ? "text-[#83e8cc]" : "text-white/80 hover:text-white"}`}
             >
-              <span>{label}</span>
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4 text-[#79d9be] transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none">
+              <span className="text-left">{label}</span>
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-5 w-5 text-[#79d9be] transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none">
                 <path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Link>
           ))}
-        </div>
-        <div className="mt-3 border-t border-white/10 px-1 pt-3">
-          <ContactCta className="w-full justify-between" onClick={() => setMenuOpen(false)} />
+          </div>
+          <div className="mt-7 flex justify-center">
+            <ContactCta className="mobile-contact-cta" onClick={() => setMenuOpen(false)} />
+          </div>
         </div>
       </nav>
     </header>
