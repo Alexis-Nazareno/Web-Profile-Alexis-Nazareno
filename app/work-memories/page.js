@@ -5,6 +5,7 @@ import PortfolioImage from "../components/PortfolioImage";
 import MemoryPhotoMarquee from "../components/MemoryPhotoMarquee";
 import RichTextContent from "../components/RichTextContent";
 import CollectionHeader from "../components/CollectionHeader";
+import { WorkMemoriesSkeleton } from "../components/PortfolioSkeleton";
 import usePublishedWork from "../components/usePublishedWork";
 import { groupMemoryAlbums } from "../../lib/workMemories.mjs";
 
@@ -109,6 +110,8 @@ export default function WorkMemoriesPage() {
     setZoom(1);
   }
 
+  if (loading) return <WorkMemoriesSkeleton />;
+
   return (
     <div className="mx-auto max-w-6xl px-5 py-16 md:px-8 md:py-24">
       <CollectionHeader
@@ -118,11 +121,7 @@ export default function WorkMemoriesPage() {
         count={!loading && !error ? items.length : 0}
         countLabel={items.length === 1 ? "album shared" : "albums shared"}
       />
-      {loading ? (
-        <p role="status" className="mt-12 text-sm text-[#65777a] dark:text-white/60">
-          Loading work memories...
-        </p>
-      ) : error ? (
+      {error ? (
         <p role="alert" className="mt-12 rounded-2xl border border-[#efb2ad] bg-[#fff2f0] p-5 text-sm text-[#9f3026] dark:border-[#783c39] dark:bg-[#3a2020] dark:text-[#ffb9b2]">
           {error}
         </p>

@@ -514,14 +514,31 @@ export default function FeedbackSection() {
             </FeedbackNotice>
           ) : loadingFeedback ? (
             <div
+              role="status"
               aria-label="Loading published feedback"
+              aria-busy="true"
               className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
             >
+              <span className="sr-only">Loading published feedback...</span>
               {[0, 1, 2].map((item) => (
-                <div
+                <article
                   key={item}
-                  className="h-64 animate-pulse rounded-2xl border border-[#dce7e4] bg-white/70 dark:border-white/10 dark:bg-white/5"
-                />
+                  aria-hidden="true"
+                  className="animate-pulse rounded-2xl border border-[#dce7e4] bg-white/70 p-5 dark:border-white/10 dark:bg-white/5"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-[#dce7e4] dark:bg-white/10" />
+                    <div className="flex-1">
+                      <div className="h-3 w-2/5 rounded bg-[#dce7e4] dark:bg-white/10" />
+                      <div className="mt-2 h-3 w-1/3 rounded bg-[#dce7e4] dark:bg-white/10" />
+                    </div>
+                  </div>
+                  <div className="mt-6 h-4 w-full rounded bg-[#dce7e4] dark:bg-white/10" />
+                  <div className="mt-3 h-4 w-5/6 rounded bg-[#dce7e4] dark:bg-white/10" />
+                  <div className="mt-3 h-4 w-4/5 rounded bg-[#dce7e4] dark:bg-white/10" />
+                  <div className="mt-8 h-px w-full bg-[#dce7e4] dark:bg-white/10" />
+                  <div className="mt-5 h-8 w-24 rounded-full bg-[#dce7e4] dark:bg-white/10" />
+                </article>
               ))}
             </div>
           ) : feedback.length > 0 ? (

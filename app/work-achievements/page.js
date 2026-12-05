@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import CollectionHeader from "../components/CollectionHeader";
 import CollectionPagination from "../components/CollectionPagination";
 import OrganizationFilters, { useOrganizationFilter } from "../components/OrganizationFilters";
-import { AchievementsSkeleton } from "../components/PortfolioSkeleton";
+import { WorkAchievementsSkeleton } from "../components/PortfolioSkeleton";
 import PdfDocumentViewer from "../components/PdfDocumentViewer";
 import { usePortfolio } from "../components/PortfolioProvider";
 import RichTextContent from "../components/RichTextContent";
@@ -106,7 +106,7 @@ export default function WorkAchievementsPage() {
     pageStart + DOCUMENTS_PER_PAGE,
   );
 
-  if (loading) return <AchievementsSkeleton />;
+  if (loading) return <WorkAchievementsSkeleton />;
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-16 md:px-8 md:py-24">

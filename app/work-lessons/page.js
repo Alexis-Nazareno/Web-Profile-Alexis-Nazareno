@@ -4,6 +4,7 @@ import { useState } from "react";
 import RichTextContent from "../components/RichTextContent";
 import CollectionHeader from "../components/CollectionHeader";
 import CollectionPagination from "../components/CollectionPagination";
+import { WorkLessonsSkeleton } from "../components/PortfolioSkeleton";
 import OrganizationFilters, { useOrganizationFilter } from "../components/OrganizationFilters";
 import usePublishedWork from "../components/usePublishedWork";
 
@@ -24,6 +25,8 @@ export default function WorkLessonsPage() {
     pageStart + LESSONS_PER_PAGE,
   );
 
+  if (loading) return <WorkLessonsSkeleton />;
+
   return (
     <div className="mx-auto max-w-6xl px-5 py-16 md:px-8 md:py-24">
       <CollectionHeader
@@ -33,11 +36,7 @@ export default function WorkLessonsPage() {
         count={!loading && !error ? items.length : 0}
         countLabel={items.length === 1 ? "lesson collected" : "lessons collected"}
       />
-      {loading ? (
-        <p role="status" className="mt-12 text-sm text-[#65777a] dark:text-white/60">
-          Loading work lessons...
-        </p>
-      ) : error ? (
+      {error ? (
         <p role="alert" className="mt-12 rounded-2xl border border-[#efb2ad] bg-[#fff2f0] p-5 text-sm text-[#9f3026] dark:border-[#783c39] dark:bg-[#3a2020] dark:text-[#ffb9b2]">
           {error}
         </p>
