@@ -18,10 +18,22 @@ export function useOrganizationFilter(items) {
   return { organizations, activeOrganization, setSelectedOrganization, visibleEntries };
 }
 
-export default function OrganizationFilters({ headingId, heading, allLabel, groupLabel, total, filter }) {
+export default function OrganizationFilters({
+  headingId,
+  heading,
+  allLabel,
+  groupLabel,
+  total,
+  filter,
+  onSelectionChange,
+}) {
   const { organizations, activeOrganization, setSelectedOrganization, visibleEntries } = filter;
   const buttonClass = (active) =>
     `min-h-10 max-w-full break-words rounded-full border px-4 py-2 text-left text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] dark:focus-visible:outline-[#5be0bf] ${active ? "border-[#168e78] bg-[#168e78] text-white dark:border-[#5be0bf] dark:bg-[#5be0bf] dark:text-[#102127]" : "border-[#cbded7] bg-white text-[#48635b] hover:border-[#168e78] dark:border-white/15 dark:bg-white/5 dark:text-white/75 dark:hover:border-[#5be0bf]"}`;
+  const selectOrganization = (organization) => {
+    setSelectedOrganization(organization);
+    onSelectionChange?.();
+  };
 
   return (
     <div className="flex flex-col gap-5 border-b border-[#dce7e4] pb-6 dark:border-white/10">
@@ -35,11 +47,11 @@ export default function OrganizationFilters({ headingId, heading, allLabel, grou
         </p>
       </div>
       <div role="group" aria-label={groupLabel} className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={activeOrganization === null} onClick={() => setSelectedOrganization(null)} className={buttonClass(activeOrganization === null)}>
+        <button type="button" aria-pressed={activeOrganization === null} onClick={() => selectOrganization(null)} className={buttonClass(activeOrganization === null)}>
           {allLabel}
         </button>
         {[...organizations].map(([key, name]) => (
-          <button key={key} type="button" aria-pressed={activeOrganization === key} onClick={() => setSelectedOrganization(key)} className={buttonClass(activeOrganization === key)}>
+          <button key={key} type="button" aria-pressed={activeOrganization === key} onClick={() => selectOrganization(key)} className={buttonClass(activeOrganization === key)}>
             {name}
           </button>
         ))}

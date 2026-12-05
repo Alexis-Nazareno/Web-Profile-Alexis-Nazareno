@@ -22,6 +22,7 @@ export default function MonthPicker({
   label,
   value = "",
   required = false,
+  clearLabel = "Clear end date",
   onChange,
 }) {
   const [open, setOpen] = useState(false);
@@ -173,7 +174,7 @@ export default function MonthPicker({
                 }}
                 className="text-sm font-medium text-[#b42318] transition hover:text-[#8f1d14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b42318] dark:text-[#ffaaa8] dark:hover:text-[#ffc7c4]"
               >
-                Clear end date
+                {clearLabel}
               </button>
             </div>
           )}

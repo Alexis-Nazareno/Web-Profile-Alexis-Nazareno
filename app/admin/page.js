@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   collection,
   deleteDoc,
@@ -19,8 +19,10 @@ import {
 } from "firebase/auth";
 import PortfolioImage from "../components/PortfolioImage";
 import AccessibleDropdown from "../components/AccessibleDropdown";
+import AdminFieldLabel from "../components/AdminFieldLabel";
 import { usePortfolio } from "../components/PortfolioProvider";
 import MonthPicker from "../components/MonthPicker";
+import ManilaDateTimePicker from "../components/ManilaDateTimePicker";
 import RichTextEditor from "../components/RichTextEditor";
 import BulkContentImport from "./BulkContentImport";
 import {
@@ -54,6 +56,7 @@ import {
   getHighlightSchedule,
   isHighlightEnded,
 } from "../../lib/highlightSchedule.mjs";
+import { getAdminNotifications } from "../../lib/adminNotifications.mjs";
 
 const defaultSections = {
   home: { ...defaultHome, published: false },
@@ -85,6 +88,56 @@ const itemLabels = {
   memories: "Memory album",
   lessons: "Work lesson",
 };
+const ORGANIZATION_SUGGESTIONS = [
+  "Accenture Inc.",
+  "Pragmanila Solution Inc.",
+];
+const TRAINING_ORGANIZATION_SUGGESTIONS = [
+  ...ORGANIZATION_SUGGESTIONS,
+  "ACLC Legarda - TESDA",
+  "Pragmanila",
+  "Honorio Lopez - TESDA",
+  "UDM",
+  "TIP - Manila",
+  "JASHS",
+];
+
+function getItemLabel(section, item) {
+  if (section === "highlights") {
+    return item.kind === "holiday" ? "Holiday" : "Event";
+  }
+  return itemLabels[section];
+}
+
+function parseAchievementMonth(value = "") {
+  const isoMatch = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value.trim());
+  if (isoMatch) return value.trim();
+
+  const namedMatch = /^([a-z]+)\s+(\d{4})$/i.exec(value.trim());
+  if (!namedMatch || namedMatch[1].length < 3) return "";
+
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const monthIndex = monthNames.findIndex((month) =>
+    month.toLowerCase().startsWith(namedMatch[1].toLowerCase()),
+  );
+  return monthIndex < 0
+    ? ""
+    : `${namedMatch[2]}-${String(monthIndex + 1).padStart(2, "0")}`;
+}
+
+function formatAchievementMonth(value) {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value || "");
+  if (!match) return "";
+  const [, year, month] = match;
+  const monthName = new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(Number(year), Number(month) - 1, 1)));
+  return `${monthName} ${year}`;
+}
 
 async function deleteFeedbackLikes(database, feedbackId) {
   const likesSnapshot = await getDocs(
@@ -1048,9 +1101,10 @@ export default function AdminPage() {
   const saveItem = (section, item) => {
     if (!validateItem(section, item)) return;
     const content = getItemForSave(section, item);
+    const itemLabel = getItemLabel(section, item);
     void runAction(
       () => saveDraft(section, content),
-      `${itemLabels[section]} draft saved.${content.published ? " The published version remains live." : ""}`,
+      `${itemLabel} draft saved.${content.published ? " The published version remains live." : ""}`,
       "draft",
     );
   };
@@ -1058,9 +1112,10 @@ export default function AdminPage() {
   const publishItem = (section, item) => {
     if (!validateItem(section, item, { publishing: true })) return;
     const content = getItemForSave(section, item);
+    const itemLabel = getItemLabel(section, item);
     void runAction(
       () => publishDraft(section, content),
-      `${itemLabels[section]} published.`,
+      `${itemLabel} published.`,
       "success",
     );
   };
@@ -1115,13 +1170,16 @@ export default function AdminPage() {
   const unpublishItem = (section, item) =>
     void runAction(
       () => unpublishDraft(section, item),
-      `${itemLabels[section]} unpublished.`,
+      `${getItemLabel(section, item)} unpublished.`,
       "unpublished",
     );
 
   const removeItem = (section, item) => {
+    const itemTitle = typeof item.title === "string" ? item.title.trim() : "";
     requestConfirmation({
-      title: `Delete "${item.title}"?`,
+      title: itemTitle
+        ? `Delete "${itemTitle}"?`
+        : `Delete this ${getItemLabel(section, item).toLowerCase()}?`,
       message:
         section === "lessons"
           ? "This will permanently remove this item from the portfolio."
@@ -1134,18 +1192,19 @@ export default function AdminPage() {
             ...current,
             [section]: current[section].filter((entry) => entry.id !== item.id),
           }));
-          setMessage(`${itemLabels[section]} deleted.`);
+          const itemLabel = getItemLabel(section, item);
+          setMessage(`${itemLabel} deleted.`);
           setMessageTone("success");
           setActionModal({
             status: "success",
-            message: `${itemLabels[section]} deleted.`,
+            message: `${itemLabel} deleted.`,
           });
           return;
         }
 
         void runAction(
           () => deleteContent(section, item),
-          `${itemLabels[section]} deleted.`,
+          `${getItemLabel(section, item)} deleted.`,
         );
       },
     });
@@ -1335,6 +1394,20 @@ export default function AdminPage() {
 
   const section = activeTab;
   const sectionData = sections[section];
+  const notifications = getAdminNotifications({
+    sections,
+    items,
+    feedback: feedbackSubmissions,
+    contactRequests: contactMessages,
+  });
+  const notificationCounts = notifications.reduce((counts, notification) => {
+    counts[notification.section] = (counts[notification.section] || 0) + 1;
+    return counts;
+  }, {});
+  const notificationSectionOptions = sectionOptions.map(({ value, label }) => {
+    const count = notificationCounts[value] || 0;
+    return { value, label: count ? `${label} (${count})` : label };
+  });
   const siteInitials = (siteHome.name || "Portfolio")
     .split(/\s+/)
     .filter(Boolean)
@@ -1347,6 +1420,14 @@ export default function AdminPage() {
     setError("");
     setMessage("");
   };
+  const openNotification = (notification) => {
+    setNewItemSelection(
+      notification.targetSection && notification.targetId
+        ? { section: notification.targetSection, id: notification.targetId }
+        : null,
+    );
+    selectAdminSection(notification.section);
+  };
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
@@ -1357,13 +1438,15 @@ export default function AdminPage() {
         />
       )}
       <div
-        className="animate-admin-enter relative mb-8 flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#dce7e4] bg-gradient-to-br from-white via-white to-[#eaf7f1] p-5 shadow-sm dark:border-white/10 dark:from-[#102127] dark:via-[#102127] dark:to-[#12352f] sm:flex-row sm:items-center sm:justify-between sm:p-7"
+        className="animate-admin-enter relative z-20 mb-8 flex flex-col gap-5 overflow-visible rounded-3xl border border-[#dce7e4] bg-gradient-to-br from-white via-white to-[#eaf7f1] p-5 shadow-sm dark:border-white/10 dark:from-[#102127] dark:via-[#102127] dark:to-[#12352f] sm:flex-row sm:items-center sm:justify-between sm:p-7"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-20 h-48 w-48 rounded-full border border-[#168e78]/10 dark:border-[#5be0bf]/10"
-        />
-        <div className="relative flex min-w-0 flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
+        >
+          <div className="absolute -right-10 -top-20 h-48 w-48 rounded-full border border-[#168e78]/10 dark:border-[#5be0bf]/10" />
+        </div>
+        <div className="relative z-10 flex min-w-0 flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
           <PortfolioImage
             url="/icon.png"
             alt="Portfolio website favicon"
@@ -1394,15 +1477,25 @@ export default function AdminPage() {
             </div>
           </div>
         </div>
-        <div className="relative flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <button
-            type="button"
-            onClick={importCv}
-            disabled={busy || uploading}
-            className="min-h-11 rounded-xl bg-[#168e78] px-4 py-2 font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#0f766e] disabled:opacity-50 dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] sm:whitespace-nowrap"
-          >
-            Import and publish CV
-          </button>
+        <div className="relative z-20 flex w-full flex-col items-end gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex items-center gap-2">
+            <AdminNotificationBell
+              notifications={notifications}
+              onOpen={openNotification}
+            />
+            <button
+              type="button"
+              onClick={importCv}
+              disabled={busy || uploading}
+              className="min-h-11 rounded-xl bg-[#168e78] px-4 py-2 font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#0f766e] disabled:opacity-50 dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] sm:whitespace-nowrap"
+            >
+              Import and publish CV
+            </button>
+          </div>
+          <span
+            aria-hidden="true"
+            className="hidden h-8 w-px bg-[#dce7e4] dark:bg-white/15 sm:block"
+          />
           <button
             type="button"
             onClick={handleSignOut}
@@ -1451,7 +1544,7 @@ export default function AdminPage() {
         <AccessibleDropdown
           ariaLabelledBy="admin-section-select-label"
           onChange={selectAdminSection}
-          options={sectionOptions}
+          options={notificationSectionOptions}
           triggerClassName="min-h-12 px-4 text-[#183037] shadow-sm dark:text-white"
           value={activeTab}
         />
@@ -1477,7 +1570,19 @@ export default function AdminPage() {
                   : "text-[#5b6d70] hover:bg-white hover:text-[#168e78] dark:text-white/70 dark:hover:bg-white/5 dark:hover:text-[#5be0bf]"
               }`}
             >
-              {label}
+              <span>{label}</span>
+              {notificationCounts[id] > 0 && (
+                <span
+                  aria-label={`${notificationCounts[id]} items need attention`}
+                  className={`ml-2 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                    activeTab === id
+                      ? "bg-white/20 text-white dark:bg-[#09201e]/15 dark:text-[#09201e]"
+                      : "bg-[#e8bd63]/25 text-[#805a0c] dark:bg-[#80652e]/35 dark:text-[#f6dc9a]"
+                  }`}
+                >
+                  {notificationCounts[id]}
+                </span>
+              )}
               <span
                 aria-hidden="true"
                 className={`absolute inset-x-3 bottom-1 h-0.5 origin-left rounded-full bg-current transition-transform duration-300 ease-out motion-reduce:transition-none ${
@@ -2339,6 +2444,7 @@ function HighlightEditor({
           : item.published
             ? "Live now"
             : "Within schedule · draft";
+  const isLive = scheduleStatus === "Live now";
 
   return (
     <article className="space-y-4 rounded-xl border border-[#dce7e4] bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-[#102127]/80 sm:p-5">
@@ -2350,85 +2456,109 @@ function HighlightEditor({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <HighlightKindBadge kind={item.kind} />
             <ContentStatusBadge item={item} />
-            <span className="rounded-full border border-[#dce7e4] bg-[#f7fbfa] px-2.5 py-1 text-xs font-semibold text-[#526e6b] dark:border-white/10 dark:bg-white/5 dark:text-white/70">
-              {scheduleStatus}
+            <span
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold ${
+                isLive
+                  ? "border-[#f2aaa5] bg-gradient-to-r from-[#fff1ef] to-[#ffe1de] text-[#b42318] shadow-[0_3px_12px_rgba(180,35,24,0.14)] dark:border-[#8f393b] dark:from-[#482127] dark:to-[#351b20] dark:text-[#ffaaa8] dark:shadow-[0_3px_14px_rgba(239,68,68,0.18)]"
+                  : "border-[#dce7e4] bg-[#f7fbfa] text-[#526e6b] dark:border-white/10 dark:bg-white/5 dark:text-white/70"
+              }`}
+            >
+              {isLive && (
+                <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-[#ef4444]/60 motion-reduce:animate-none" />
+                  <span className="relative h-2.5 w-2.5 rounded-full bg-[#dc2626] ring-2 ring-white dark:bg-[#ff7777] dark:ring-[#421f24]" />
+                </span>
+              )}
+              {isLive ? "LIVE NOW" : scheduleStatus}
             </span>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-[#cbd9d5] px-3 py-1.5 text-sm font-medium text-[#526e6b] transition hover:bg-[#f2faf7] dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
+          aria-label="Close editor"
+          title="Close editor"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#dce7e4] bg-white/80 text-[#65777a] shadow-sm transition hover:-translate-y-0.5 hover:border-[#ef9a9a] hover:bg-[#fff0f0] hover:text-[#b42318] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] dark:border-white/10 dark:bg-white/5 dark:text-white/65 dark:hover:border-[#78383b] dark:hover:bg-[#3b1e20] dark:hover:text-[#ffaaa8] dark:focus-visible:outline-[#5be0bf]"
         >
-          Close editor
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-5 w-5">
+            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+          </svg>
+          <span className="sr-only">Close editor</span>
         </button>
       </div>
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className="block min-w-0">
-          <span className="mb-1 block">Type</span>
-          <select
-            value={item.kind || "event"}
-            onChange={(event) =>
-              onChange(item.id, "kind", event.target.value)
-            }
-            className="w-full min-w-0 max-w-full rounded-lg border border-[#cbd9d5] bg-white px-3 py-2.5 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/20"
-          >
-            <option value="holiday">Holiday</option>
-            <option value="event">Event</option>
-          </select>
-        </label>
-        <TextField
-          label="Title"
-          required
-          value={item.title}
-          onChange={(value) => onChange(item.id, "title", value)}
-        />
-        <TextField
-          label="Show from (Philippines time)"
-          type="datetime-local"
-          value={item.startsAt}
-          onChange={(value) => onChange(item.id, "startsAt", value)}
-        />
-        <TextField
-          label="Show until (Philippines time)"
-          type="datetime-local"
-          value={item.endsAt}
-          onChange={(value) => onChange(item.id, "endsAt", value)}
-        />
-        <TextField
-          label="Link (optional)"
-          type="url"
-          value={item.link}
-          onChange={(value) => onChange(item.id, "link", value)}
-        />
-        <TextField
-          label="About this holiday or event (optional)"
-          multiline
-          value={item.description}
-          onChange={(value) => onChange(item.id, "description", value)}
-          className="sm:col-span-2"
-        />
-        <TextField
-          label="Why does it matter to the world or our community? (optional)"
-          multiline
-          value={item.significance}
-          onChange={(value) => onChange(item.id, "significance", value)}
-          className="sm:col-span-2"
-        />
-        <p className="text-xs leading-5 text-[#65777a] dark:text-white/55 sm:col-span-2">
+      <div className="space-y-5">
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="group/field relative min-w-0">
+            <AdminFieldLabel id="highlight-type-label">Type</AdminFieldLabel>
+            <AccessibleDropdown
+              ariaLabelledBy="highlight-type-label"
+              options={[
+                { value: "holiday", label: "Holiday" },
+                { value: "event", label: "Event" },
+              ]}
+              value={item.kind || "event"}
+              onChange={(value) => onChange(item.id, "kind", value)}
+              triggerClassName="shadow-sm hover:shadow-[0_4px_14px_rgba(16,54,48,0.08)]"
+            />
+          </div>
+          <TextField
+            label="Title"
+            required
+            value={item.title}
+            onChange={(value) => onChange(item.id, "title", value)}
+            decoratedLabel
+          />
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          <TextField
+            label="Link (optional)"
+            type="url"
+            value={item.link}
+            onChange={(value) => onChange(item.id, "link", value)}
+            decoratedLabel
+            className="sm:col-span-2"
+          />
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          <ManilaDateTimePicker
+            label="Show from (Philippines time)"
+            value={item.startsAt}
+            onChange={(value) => onChange(item.id, "startsAt", value)}
+          />
+          <ManilaDateTimePicker
+            label="Show until (Philippines time)"
+            value={item.endsAt}
+            onChange={(value) => onChange(item.id, "endsAt", value)}
+          />
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          <TextField
+            label="About this holiday or event (optional)"
+            multiline
+            value={item.description}
+            onChange={(value) => onChange(item.id, "description", value)}
+            decoratedLabel
+          />
+          <TextField
+            label="Why does it matter to the world or our community? (optional)"
+            multiline
+            value={item.significance}
+            onChange={(value) => onChange(item.id, "significance", value)}
+            decoratedLabel
+          />
+        </div>
+        <p className="text-xs leading-5 text-[#65777a] dark:text-white/55">
           The holiday or event is shown through the selected end minute, then
           automatically hidden from the homepage. It remains saved here.
         </p>
-        <div className="sm:col-span-2">
-          <MediaField
-            label="Poster or image (JPG, PNG, WEBP, or GIF; 5 MB max)"
-            asset={item.image}
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            busy={busy}
-            onUpload={(event) => onUpload(event, item.id)}
-            onRemove={() => onRemoveImage(item)}
-          />
-        </div>
+        <MediaField
+          label="Poster or image (JPG, PNG, WEBP, or GIF; 5 MB max)"
+          asset={item.image}
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          busy={busy}
+          onUpload={(event) => onUpload(event, item.id)}
+          onRemove={() => onRemoveImage(item)}
+        />
       </div>
       <div
         className={`grid gap-2 border-t border-[#dce7e4] pt-4 dark:border-white/10 ${
@@ -2940,6 +3070,167 @@ function ActionFeedbackModal({ action, onClose }) {
   );
 }
 
+function AdminNotificationBell({ notifications, onOpen }) {
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef(null);
+  const buttonRef = useRef(null);
+  const typeStyles = {
+    feedback:
+      "bg-[#fff4df] text-[#805a0c] dark:bg-[#3b3018] dark:text-[#f6dc9a]",
+    contact:
+      "bg-[#e8f6f7] text-[#176b76] dark:bg-[#12383d] dark:text-[#89dce3]",
+    draft:
+      "bg-[#e8f6f7] text-[#176b76] dark:bg-[#12383d] dark:text-[#89dce3]",
+  };
+  const typeLabels = {
+    feedback: "Pending review",
+    contact: "New request",
+    draft: "Draft",
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (!wrapperRef.current?.contains(event.target)) setOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapperRef} className="relative self-end sm:self-auto">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={
+          notifications.length
+            ? `${notifications.length} notifications needing attention`
+            : "Notifications"
+        }
+        aria-expanded={open}
+        aria-controls="admin-notification-list"
+        onClick={() => setOpen((current) => !current)}
+        className={`relative grid h-11 w-11 place-items-center rounded-xl border text-[#087f68] shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_9px_22px_rgba(16,185,129,0.26)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] dark:text-[#5be0bf] dark:focus-visible:outline-[#5be0bf] ${
+          open
+            ? "border-[#168e78] bg-[#c9f8e9] dark:border-[#5be0bf] dark:bg-[#123a31]"
+            : "border-[#37c9a1] bg-gradient-to-br from-[#f3fffb] via-[#dcfff2] to-[#b4f4de] dark:border-[#4ed8b6] dark:from-[#164338] dark:via-[#123a31] dark:to-[#0d2b27]"
+        }`}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          className={`h-5 w-5 ${
+            notifications.length > 0 && !open
+              ? "admin-notification-bell-ring"
+              : ""
+          }`}
+        >
+          <path
+            d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {notifications.length > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f04452] px-1 text-[10px] font-bold leading-none text-white shadow-[0_2px_8px_rgba(240,68,82,0.35)] ring-2 ring-white dark:ring-[#102127]"
+          >
+            {notifications.length > 99 ? "99+" : notifications.length}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <section
+          id="admin-notification-list"
+          aria-labelledby="admin-notification-heading"
+          className="absolute right-0 top-full z-[70] mt-3 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#dce7e4] bg-white shadow-xl dark:border-white/10 dark:bg-[#102127]"
+        >
+          <header className="flex items-center justify-between gap-3 border-b border-[#e5eeea] px-4 py-3 dark:border-white/10">
+            <h2
+              id="admin-notification-heading"
+              className="font-semibold text-[#183037] dark:text-white"
+            >
+              Notifications
+            </h2>
+            <span className="text-xs text-[#65777a] dark:text-white/55">
+              {notifications.length
+                ? `${notifications.length} need attention`
+                : "All caught up"}
+            </span>
+          </header>
+
+          {notifications.length ? (
+            <ul className="max-h-[min(70vh,28rem)] divide-y divide-[#e5eeea] overflow-y-auto dark:divide-white/10">
+              {notifications.map((notification) => (
+                <li key={notification.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      buttonRef.current?.focus();
+                      onOpen(notification);
+                    }}
+                    className="flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left transition hover:bg-[#f3f8f6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#168e78] dark:hover:bg-white/[0.04] dark:focus-visible:outline-[#5be0bf] sm:px-4"
+                  >
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${typeStyles[notification.type]}`}
+                    >
+                      {typeLabels[notification.type]}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-[#183037] dark:text-white">
+                        {notification.title}
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 break-words text-xs leading-5 text-[#65777a] dark:text-white/55">
+                        {notification.description}
+                      </span>
+                    </span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="h-4 w-4 shrink-0 text-[#168e78] dark:text-[#5be0bf]"
+                    >
+                      <path
+                        d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-6 text-center text-sm text-[#65777a] dark:text-white/55">
+              Nothing needs your attention right now.
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function AdminNotice({ tone = "info", children, onDismiss }) {
   const styles = {
     success:
@@ -3038,10 +3329,15 @@ function TextField({
   type = "text",
   required = false,
   className = "",
+  decoratedLabel = false,
 }) {
   return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className="mb-1 block">{label}</span>
+    <label className={`group/field block min-w-0 ${className}`}>
+      {decoratedLabel ? (
+        <AdminFieldLabel required={required}>{label}</AdminFieldLabel>
+      ) : (
+        <span className="mb-1 block">{label}</span>
+      )}
       {multiline ? (
         <textarea
           rows={5}
@@ -3063,6 +3359,235 @@ function TextField({
   );
 }
 
+function OrganizationField(props) {
+  const {
+    label,
+    value = "",
+    onChange,
+    required = false,
+    className = "",
+    decoratedLabel = false,
+    suggestionOptions = ORGANIZATION_SUGGESTIONS,
+  } = props;
+  const inputId = useId();
+  const listId = useId();
+  const wrapperRef = useRef(null);
+  const inputRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const searchValue = value.trim().toLocaleLowerCase();
+  const suggestions = suggestionOptions.filter((organization) =>
+    organization.toLocaleLowerCase().includes(searchValue),
+  );
+  const showSuggestions = open && suggestions.length > 0;
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (!wrapperRef.current?.contains(event.target)) {
+        setOpen(false);
+        setActiveIndex(-1);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [open]);
+
+  const chooseOrganization = (organization) => {
+    onChange(organization);
+    setOpen(false);
+    setActiveIndex(-1);
+    inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (event) => {
+    if (event.key === "ArrowDown" && suggestions.length > 0) {
+      event.preventDefault();
+      setOpen(true);
+      setActiveIndex((current) =>
+        current >= suggestions.length - 1 ? 0 : current + 1,
+      );
+    } else if (event.key === "ArrowUp" && suggestions.length > 0) {
+      event.preventDefault();
+      setOpen(true);
+      setActiveIndex((current) =>
+        current <= 0 ? suggestions.length - 1 : current - 1,
+      );
+    } else if (
+      event.key === "Enter" &&
+      showSuggestions &&
+      activeIndex >= 0
+    ) {
+      event.preventDefault();
+      chooseOrganization(suggestions[activeIndex]);
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault();
+      setOpen(false);
+      setActiveIndex(-1);
+    }
+  };
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={`group/field relative min-w-0 ${className}`}
+      onBlur={(event) => {
+        if (!wrapperRef.current?.contains(event.relatedTarget)) {
+          setOpen(false);
+          setActiveIndex(-1);
+        }
+      }}
+    >
+      <label htmlFor={inputId} className="block">
+        {decoratedLabel ? (
+          <AdminFieldLabel required={required}>{label}</AdminFieldLabel>
+        ) : (
+          <span className="mb-1 block">
+            {label}
+            {required && (
+              <span aria-hidden="true" className="ml-1 text-[#b42318]">
+                *
+              </span>
+            )}
+          </span>
+        )}
+      </label>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-autocomplete="list"
+          aria-expanded={showSuggestions}
+          aria-controls={showSuggestions ? listId : undefined}
+          aria-activedescendant={
+            showSuggestions && activeIndex >= 0
+              ? `${listId}-option-${activeIndex}`
+              : undefined
+          }
+          required={required}
+          value={value || ""}
+          onFocus={() => setOpen(true)}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setOpen(true);
+            setActiveIndex(-1);
+          }}
+          onKeyDown={handleKeyDown}
+          className="w-full min-w-0 max-w-full rounded-lg border border-[#cbd9d5] bg-white py-2.5 pl-3 pr-11 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/20"
+        />
+        <button
+          type="button"
+          aria-label={`${showSuggestions ? "Hide" : "Show"} ${label.toLowerCase()} suggestions`}
+          aria-expanded={showSuggestions}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setOpen((current) => !current);
+            setActiveIndex(-1);
+            inputRef.current?.focus();
+          }}
+          className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-lg text-[#71827d] transition hover:text-[#168e78] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#168e78] dark:text-white/50 dark:hover:text-[#5be0bf] dark:focus-visible:outline-[#5be0bf]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            className={`h-4 w-4 transition-transform duration-200 ${
+              showSuggestions ? "rotate-180" : ""
+            }`}
+          >
+            <path
+              d="m5 7.5 5 5 5-5"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.7"
+            />
+          </svg>
+        </button>
+      </div>
+      {showSuggestions && (
+        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-[#cbded7] bg-white shadow-[0_16px_38px_rgba(16,54,48,0.18)] dark:border-white/15 dark:bg-[#102127] dark:shadow-[0_18px_42px_rgba(0,0,0,0.45)]">
+          <p className="border-b border-[#e4ece9] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#71827d] dark:border-white/10 dark:text-white/45">
+            Suggested organizations
+          </p>
+          <div
+            id={listId}
+            role="listbox"
+            aria-label="Organization suggestions"
+            className="p-1.5"
+          >
+            {suggestions.map((organization, index) => {
+              const isActive = activeIndex === index;
+              const isSelected = value === organization;
+
+              return (
+                <div
+                  key={organization}
+                  id={`${listId}-option-${index}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => chooseOrganization(organization)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+                    isActive || isSelected
+                      ? "bg-[#eaf7f2] text-[#126d5b] dark:bg-[#153932] dark:text-[#a7eed9]"
+                      : "text-[#385257] hover:bg-[#f2f8f6] dark:text-white/80 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#d7f0e5] text-[#168e78] dark:bg-[#5be0bf]/10 dark:text-[#5be0bf]">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="h-4 w-4"
+                    >
+                      <path
+                        d="M3.5 16.5h13M5 16.5V6.25L10 3.5l5 2.75V16.5M7.5 8h.01M10 8h.01M12.5 8h.01M7.5 11h.01M10 11h.01M12.5 11h.01"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium">
+                    {organization}
+                  </span>
+                  {isSelected && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="h-4 w-4 text-[#168e78] dark:text-[#5be0bf]"
+                    >
+                      <path
+                        d="m4.5 10 3.5 3.5 7.5-7.5"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                      />
+                    </svg>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="border-t border-[#e4ece9] px-3 py-2 text-[11px] text-[#71827d] dark:border-white/10 dark:text-white/45">
+            Or type a different organization
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MediaField({
   label,
   asset,
@@ -3071,6 +3596,7 @@ function MediaField({
   transparent = false,
   isPdf = false,
   isDocument = false,
+  actionsBelow = false,
   busy,
   onUpload,
   onRemove,
@@ -3078,8 +3604,16 @@ function MediaField({
   return (
     <div className="flex h-full min-w-0 flex-col">
       <span className="mb-2 block font-medium">{label}</span>
-      <div className="flex min-h-[7rem] min-w-0 flex-col items-stretch gap-3 rounded-xl border border-[#dce7e4] bg-[#f7fbfa] p-3 dark:border-white/10 dark:bg-[#0b1c22]/70 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto lg:flex-1">
+      <div
+        className={`flex min-h-[7rem] min-w-0 flex-col items-stretch gap-3 rounded-xl border border-[#dce7e4] bg-[#f7fbfa] p-3 dark:border-white/10 dark:bg-[#0b1c22]/70 ${
+          actionsBelow ? "" : "lg:flex-row lg:items-center lg:justify-between"
+        }`}
+      >
+        <div
+          className={`flex min-w-0 items-center gap-3 ${
+            actionsBelow ? "w-full" : "w-full lg:w-auto lg:flex-1"
+          }`}
+        >
           {asset?.url && !isPdf && !isDocument && (
             <>
               <PortfolioImage
@@ -3120,7 +3654,9 @@ function MediaField({
                 <span className="block text-xs font-medium uppercase tracking-wide text-[#667779] dark:text-white/55">
                   File name · click to open
                 </span>
-                <span className="line-clamp-2 break-words underline">
+                <span
+                  className={`${actionsBelow ? "" : "line-clamp-2"} break-words underline`}
+                >
                   {asset.name || "File"}
                 </span>
               </span>
@@ -3132,7 +3668,13 @@ function MediaField({
             </p>
           )}
         </div>
-        <div className="flex w-full items-center justify-end gap-2 lg:w-auto lg:shrink-0">
+        <div
+          className={`flex w-full items-center gap-2 ${
+            actionsBelow
+              ? "justify-start"
+              : "justify-end lg:w-auto lg:shrink-0"
+          }`}
+        >
           <label className="inline-flex cursor-pointer items-center rounded-lg border border-[#45b69a] bg-[#e8f7f2] px-4 py-2 font-medium text-[#126d5b] transition hover:bg-[#d7f0e7] focus-within:ring-2 focus-within:ring-[#22a98a]/30 dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f] dark:focus-within:ring-[#5be0bf]/30">
             {asset ? "Replace" : "Upload"}
             <input
@@ -3453,6 +3995,15 @@ function ItemEditor({
   const isMemory = section === "memories";
   const isLesson = section === "lessons";
   const isWorkAchievement = section === "workAchievements";
+  const isTraining = section === "achievements";
+  const achievementMonth =
+    isTraining || isWorkAchievement ? parseAchievementMonth(item.date) : "";
+  const legacyAchievementDate =
+    (isTraining || isWorkAchievement) && item.date && !achievementMonth
+      ? item.date
+      : "";
+  const memoryMonth = isMemory ? parseAchievementMonth(item.date) : "";
+  const legacyMemoryDate = isMemory && item.date && !memoryMonth ? item.date : "";
   const isCurrentExperience = item.isCurrent ?? !item.endDate;
   const images = item.images || [];
   const maximumImages = isMemory ? MAX_MEMORY_IMAGES : 4;
@@ -3469,233 +4020,429 @@ function ItemEditor({
           : "certificate";
 
   return (
-    <article className="min-w-0 space-y-4 rounded-2xl border border-[#dce7e4] bg-white/70 p-5 shadow-sm dark:border-white/10 dark:bg-[#102127]/70">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold">
-          {item.title || `New ${itemType}`}
-        </h3>
+    <article className="min-w-0 space-y-5 rounded-2xl border border-[#dce7e4] bg-white/70 p-5 shadow-sm dark:border-white/10 dark:bg-[#102127]/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e3ece8] pb-4 dark:border-white/10">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#168e78] dark:text-[#5be0bf]">
+            {isTraining ? "Training & certificate" : `${itemType} editor`}
+          </p>
+          <h3 className="mt-1 break-words text-lg font-semibold text-[#183037] dark:text-white">
+            {item.title || `New ${itemType}`}
+          </h3>
+        </div>
         <ContentStatusBadge item={item} />
       </div>
-      <TextField
-        label={isExperience ? "Role" : "Title"}
-        required
-        value={item.title}
-        onChange={(value) => onChange("title", value)}
-      />
-      <RichTextEditor
-        label="Description"
-        value={item.description}
-        onChange={(value) => onChange("description", value)}
-      />
-      {isProject ? (
-        <>
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+      {isTraining ? (
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.8fr)]">
+          <div className="min-w-0 space-y-4">
+            <TextField
+              label="Title"
+              required
+              value={item.title}
+              onChange={(value) => onChange("title", value)}
+              decoratedLabel
+            />
+            <RichTextEditor
+              label="Description"
+              value={item.description}
+              onChange={(value) => onChange("description", value)}
+            />
+          </div>
+          <aside className="min-w-0 space-y-4 rounded-2xl border border-[#dce9e4] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/70">
+            <div>
+              <h4 className="text-sm font-semibold text-[#183037] dark:text-white">
+                Certificate details
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-[#71827d] dark:text-white/50">
+                Issuer, date, and supporting images
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <MonthPicker
+                label="Month and year"
+                value={achievementMonth}
+                onChange={(value) =>
+                  onChange("date", formatAchievementMonth(value))
+                }
+                clearLabel="Clear date"
+              />
+              {legacyAchievementDate && (
+                <p className="text-[11px] leading-4 text-[#8a6a2a] dark:text-[#f1cf82]">
+                  Saved value: {legacyAchievementDate}. Pick a month to update it.
+                </p>
+              )}
+            </div>
+            <OrganizationField
+              label="Organization"
+              value={item.organization}
+              onChange={(value) => onChange("organization", value)}
+              suggestionOptions={TRAINING_ORGANIZATION_SUGGESTIONS}
+              decoratedLabel
+            />
+            <ItemImagesEditor
+              images={images}
+              itemTitle={item.title}
+              itemType={itemType}
+              maximumImages={maximumImages}
+              compact
+              busy={busy}
+              onUpload={onUpload}
+              onMoveImage={onMoveImage}
+              onRemoveImage={onRemoveImage}
+              onReplaceImage={onReplaceImage}
+            />
+          </aside>
+        </div>
+      ) : isWorkAchievement ? (
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.8fr)]">
+          <div className="min-w-0 space-y-4">
+            <TextField
+              label="Title"
+              required
+              value={item.title}
+              onChange={(value) => onChange("title", value)}
+              decoratedLabel
+            />
+            <RichTextEditor
+              label="Description"
+              value={item.description}
+              onChange={(value) => onChange("description", value)}
+            />
+          </div>
+          <aside className="min-w-0 space-y-4 rounded-2xl border border-[#dce9e4] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/70">
+            <div>
+              <h4 className="text-sm font-semibold text-[#183037] dark:text-white">
+                Achievement details
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-[#71827d] dark:text-white/50">
+                Month, organization, and supporting document
+              </p>
+            </div>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <MonthPicker
+                  label="Month and year"
+                  value={achievementMonth}
+                  onChange={(value) =>
+                    onChange("date", formatAchievementMonth(value))
+                  }
+                  clearLabel="Clear date"
+                />
+                {legacyAchievementDate && (
+                  <p className="text-[11px] leading-4 text-[#8a6a2a] dark:text-[#f1cf82]">
+                    Saved value: {legacyAchievementDate}. Pick a month to update it.
+                  </p>
+                )}
+              </div>
+              <OrganizationField
+                label="Organization"
+                value={item.organization}
+                onChange={(value) => onChange("organization", value)}
+                decoratedLabel
+              />
+            </div>
+            <div className="space-y-2">
+              <MediaField
+                label="Achievement document (PDF, DOC, or DOCX; 5 MB max)"
+                asset={item.document}
+                accept={certificateFileAccept}
+                isDocument
+                actionsBelow
+                busy={busy}
+                onUpload={(event) => onUpload(event, "document", null)}
+                onRemove={() =>
+                  item.document && onRemoveDocument(item.document)
+                }
+              />
+              <p className="text-xs leading-5 text-[#71827d] dark:text-white/50">
+                Publish this entry to show its document on the Work Achievements
+                page. Removed or replaced files remain in Cloudinary.
+              </p>
+            </div>
+          </aside>
+        </div>
+      ) : isProject ? (
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.8fr)]">
+          <div className="min-w-0 space-y-4">
+            <TextField
+              label="Title"
+              required
+              value={item.title}
+              onChange={(value) => onChange("title", value)}
+              decoratedLabel
+            />
+            <RichTextEditor
+              label="Description"
+              value={item.description}
+              onChange={(value) => onChange("description", value)}
+            />
+          </div>
+          <aside className="min-w-0 space-y-4 rounded-2xl border border-[#dce9e4] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/70">
+            <div>
+              <h4 className="text-sm font-semibold text-[#183037] dark:text-white">
+                Project details
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-[#71827d] dark:text-white/50">
+                Links, technology stack, and project images
+              </p>
+            </div>
             <TextField
               label="Live project URL"
               type="url"
               value={item.liveUrl}
               onChange={(value) => onChange("liveUrl", value)}
+              decoratedLabel
             />
             <TextField
               label="Source code URL"
               type="url"
               value={item.sourceUrl}
               onChange={(value) => onChange("sourceUrl", value)}
+              decoratedLabel
+            />
+            <TextField
+              label="Technologies (comma separated)"
+              value={(item.technologies || []).join(", ")}
+              onChange={(value) =>
+                onChange(
+                  "technologies",
+                  value.split(",").map((technology) => technology.trim()).filter(Boolean),
+                )
+              }
+              decoratedLabel
+            />
+            <ItemImagesEditor
+              images={images}
+              itemTitle={item.title}
+              itemType={itemType}
+              maximumImages={maximumImages}
+              compact
+              busy={busy}
+              onUpload={onUpload}
+              onMoveImage={onMoveImage}
+              onRemoveImage={onRemoveImage}
+              onReplaceImage={onReplaceImage}
+            />
+          </aside>
+        </div>
+      ) : isExperience ? (
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.8fr)]">
+          <div className="min-w-0 space-y-4">
+            <TextField
+              label="Role"
+              required
+              value={item.title}
+              onChange={(value) => onChange("title", value)}
+              decoratedLabel
+            />
+            <RichTextEditor
+              label="Description"
+              value={item.description}
+              onChange={(value) => onChange("description", value)}
             />
           </div>
-          <TextField
-            label="Technologies (comma separated)"
-            value={(item.technologies || []).join(", ")}
-            onChange={(value) =>
-              onChange(
-                "technologies",
-                value.split(",").map((technology) => technology.trim()).filter(Boolean),
-              )
-            }
-          />
-        </>
-      ) : isExperience ? (
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-          <MonthPicker
-            label="Start date"
-            required
-            value={item.startDate}
-            onChange={(value) => {
-              onChange("datePrecision", "month");
-              onChange("startDate", value);
-            }}
-          />
-          {isCurrentExperience ? (
+          <aside className="min-w-0 space-y-4 rounded-2xl border border-[#dce9e4] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/70">
             <div>
-              <span className="mb-1 block">End date</span>
-              <p className="rounded-lg border border-[#cbd9d5] bg-[#f2faf7] px-3 py-2.5 font-medium text-[#126d5b] dark:border-white/15 dark:bg-[#0b1c22] dark:text-[#83e6ce]">
-                Present
+              <h4 className="text-sm font-semibold text-[#183037] dark:text-white">
+                Experience details
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-[#71827d] dark:text-white/50">
+                Dates, organization, and company logo
               </p>
             </div>
-          ) : (
             <MonthPicker
-              label="End date"
+              label="Start date"
               required
-              value={item.endDate}
+              value={item.startDate}
               onChange={(value) => {
                 onChange("datePrecision", "month");
-                onChange("endDate", value);
+                onChange("startDate", value);
               }}
             />
-          )}
-          <label className="flex items-center gap-2 text-sm text-[#526e6b] dark:text-white/70 sm:col-span-2">
-            <input
-              type="checkbox"
-              checked={isCurrentExperience}
-              disabled={busy}
-              onChange={(event) => {
-                const isCurrent = event.target.checked;
-                onChange("isCurrent", isCurrent);
-                if (isCurrent) onChange("endDate", "");
-              }}
-              className="h-4 w-4 accent-[#168e78]"
+            {isCurrentExperience ? (
+              <div>
+                <span className="mb-1 block text-sm font-medium">End date</span>
+                <p className="rounded-lg border border-[#cbd9d5] bg-[#f2faf7] px-3 py-2.5 font-medium text-[#126d5b] dark:border-white/15 dark:bg-[#0b1c22] dark:text-[#83e6ce]">
+                  Present
+                </p>
+              </div>
+            ) : (
+              <MonthPicker
+                label="End date"
+                required
+                value={item.endDate}
+                onChange={(value) => {
+                  onChange("datePrecision", "month");
+                  onChange("endDate", value);
+                }}
+              />
+            )}
+            <label className="flex items-center gap-2 text-sm text-[#526e6b] dark:text-white/70">
+              <input
+                type="checkbox"
+                checked={isCurrentExperience}
+                disabled={busy}
+                onChange={(event) => {
+                  const isCurrent = event.target.checked;
+                  onChange("isCurrent", isCurrent);
+                  if (isCurrent) onChange("endDate", "");
+                }}
+                className="h-4 w-4 accent-[#168e78]"
+              />
+              I currently work here
+            </label>
+            <OrganizationField
+              label="Organization"
+              value={item.organization}
+              onChange={(value) => onChange("organization", value)}
+              decoratedLabel
             />
-            I currently work here
-          </label>
-          <TextField
-            label="Organization"
-            value={item.organization}
-            onChange={(value) => onChange("organization", value)}
-            className="sm:col-span-2"
-          />
-          <p className="text-sm leading-6 text-[#667779] dark:text-white/60 sm:col-span-2">
-            Select “I currently work here” to show Present as the end date.
-            Multiple experiences can be current at the same time.
-          </p>
-          {item.date && !item.startDate && (
-            <p className="text-sm leading-6 text-[#805a0c] dark:text-[#f6dc9a] sm:col-span-2">
-              Existing period: {item.date}. Select a start date to replace it
-              with the new date fields.
+            <p className="text-xs leading-5 text-[#71827d] dark:text-white/50">
+              Select “I currently work here” to show Present as the end date.
+              Multiple experiences can be current at the same time.
             </p>
-          )}
+            {item.date && !item.startDate && (
+              <p className="text-xs leading-5 text-[#805a0c] dark:text-[#f6dc9a]">
+                Existing period: {item.date}. Select a start date to replace it
+                with the new date fields.
+              </p>
+            )}
+            <MediaField
+              label="Company logo (JPG, PNG, or WEBP; 5 MB max)"
+              asset={item.organizationLogo}
+              accept="image/jpeg,image/png,image/webp"
+              objectFit="contain"
+              transparent
+              actionsBelow
+              busy={busy}
+              onUpload={(event) => onUpload(event, "organizationLogo", null)}
+              onRemove={() =>
+                item.organizationLogo && onRemoveLogo(item.organizationLogo)
+              }
+            />
+          </aside>
+        </div>
+      ) : isMemory ? (
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.8fr)]">
+          <div className="min-w-0 space-y-4">
+            <TextField
+              label="Title"
+              required
+              value={item.title}
+              onChange={(value) => onChange("title", value)}
+              decoratedLabel
+            />
+            <RichTextEditor
+              label="Description"
+              value={item.description}
+              onChange={(value) => onChange("description", value)}
+            />
+          </div>
+          <aside className="min-w-0 space-y-4 rounded-2xl border border-[#dce9e4] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/70">
+            <div>
+              <h4 className="text-sm font-semibold text-[#183037] dark:text-white">
+                Album details
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-[#71827d] dark:text-white/50">
+                Add the month, year, and company for these memories
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <MonthPicker
+                label="Month and year"
+                value={memoryMonth}
+                onChange={(value) =>
+                  onChange("date", formatAchievementMonth(value))
+                }
+                clearLabel="Clear date"
+              />
+              {legacyMemoryDate && (
+                <p className="text-[11px] leading-4 text-[#8a6a2a] dark:text-[#f1cf82]">
+                  Saved value: {legacyMemoryDate}. Pick a month to update it.
+                </p>
+              )}
+            </div>
+            <OrganizationField
+              label="Company"
+              required
+              value={item.organization}
+              onChange={(value) => onChange("organization", value)}
+              decoratedLabel
+            />
+            <p className="rounded-xl border border-[#dce7e4] bg-white px-3 py-2.5 text-xs leading-5 text-[#71827d] dark:border-white/10 dark:bg-[#102127] dark:text-white/50">
+              Add photos in the gallery below. You can reorder or replace them
+              at any time.
+            </p>
+          </aside>
+        </div>
+      ) : isLesson ? (
+        <div className="min-w-0 space-y-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              label="Title"
+              required
+              value={item.title}
+              onChange={(value) => onChange("title", value)}
+              decoratedLabel
+            />
+            <OrganizationField
+              label="Organization"
+              value={item.organization}
+              onChange={(value) => onChange("organization", value)}
+              decoratedLabel
+            />
+          </div>
+          <RichTextEditor
+            label="Description"
+            value={item.description}
+            onChange={(value) => onChange("description", value)}
+          />
         </div>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-          {!isLesson && (
-            <TextField
-              label={section === "achievements" ? "Date / year (e.g. May 2025)" : "Date / year"}
-              value={item.date}
-              onChange={(value) => onChange("date", value)}
-            />
-          )}
+        <>
           <TextField
-            label={isMemory ? "Company" : "Organization"}
-            required={isMemory}
-            value={item.organization}
-            onChange={(value) => onChange("organization", value)}
+            label="Title"
+            required
+            value={item.title}
+            onChange={(value) => onChange("title", value)}
           />
-        </div>
-      )}
-
-      {isExperience && (
-        <MediaField
-          label="Company logo (JPG, PNG, or WEBP; 5 MB max)"
-          asset={item.organizationLogo}
-          accept="image/jpeg,image/png,image/webp"
-          objectFit="contain"
-          transparent
-          busy={busy}
-          onUpload={(event) => onUpload(event, "organizationLogo", null)}
-          onRemove={() =>
-            item.organizationLogo && onRemoveLogo(item.organizationLogo)
-          }
-        />
-      )}
-
-      {isWorkAchievement && (
-        <div className="space-y-2">
-          <MediaField
-            label="Achievement document (PDF, DOC, or DOCX; 5 MB max)"
-            asset={item.document}
-            accept={certificateFileAccept}
-            isDocument
-            busy={busy}
-            onUpload={(event) => onUpload(event, "document", null)}
-            onRemove={() => item.document && onRemoveDocument(item.document)}
+          <RichTextEditor
+            label="Description"
+            value={item.description}
+            onChange={(value) => onChange("description", value)}
           />
-          <p className="text-sm text-[#667779] dark:text-white/60">
-            Publish this entry to show its document on the Work Achievements page. Removed or replaced files remain in Cloudinary.
-          </p>
-        </div>
-      )}
-
-      {!isExperience && !isLesson && (!isWorkAchievement || images.length > 0) && (
-        <div>
-          <span className="mb-2 block">
-            Images (up to {maximumImages}; JPG, PNG, or WEBP; 5 MB max each)
-          </span>
-          <label className="inline-flex cursor-pointer rounded-lg border border-[#45b69a] bg-[#e8f7f2] px-4 py-2 font-medium text-[#126d5b] transition hover:bg-[#d7f0e7] dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f]">
-            {images.length >= maximumImages ? "Image limit reached" : "Add images"}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="sr-only"
-              disabled={busy || images.length >= maximumImages}
-              onChange={(event) => onUpload(event, "images", null)}
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+            {!isLesson && (
+              <TextField
+                label="Date / year"
+                value={item.date}
+                onChange={(value) => onChange("date", value)}
+              />
+            )}
+            <TextField
+              label={isMemory ? "Company" : "Organization"}
+              required={isMemory}
+              value={item.organization}
+              onChange={(value) => onChange("organization", value)}
             />
-          </label>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {images.map((image, index) => (
-              <div key={image.publicId} className="space-y-2 rounded-lg border border-[#dce7e4] p-2 dark:border-white/10">
-                <PortfolioImage
-                  url={image.url}
-                  alt={`${item.title || itemType} image ${index + 1}`}
-                  className="h-28 w-full rounded"
-                />
-                <p className="truncate text-xs">{image.name}</p>
-                <div className="flex justify-between gap-2 text-xs">
-                  <button
-                    type="button"
-                    disabled={busy || index === 0}
-                    onClick={() => onMoveImage(index, -1)}
-                    aria-label={`Move ${image.name || `image ${index + 1}`} earlier`}
-                    className="text-[#168e78] transition hover:text-[#0f766e] dark:text-[#5be0bf] dark:hover:text-[#a3f3df]"
-                  >
-                    Earlier
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || index === images.length - 1}
-                    onClick={() => onMoveImage(index, 1)}
-                    aria-label={`Move ${image.name || `image ${index + 1}`} later`}
-                    className="text-[#168e78] transition hover:text-[#0f766e] dark:text-[#5be0bf] dark:hover:text-[#a3f3df]"
-                  >
-                    Later
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onRemoveImage(image)}
-                    className="text-red-600"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <label className="inline-flex cursor-pointer rounded-md border border-[#45b69a] bg-[#e8f7f2] px-2 py-1 text-xs font-medium text-[#126d5b] transition hover:bg-[#d7f0e7] dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f]">
-                  Replace
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    disabled={busy}
-                    onChange={(event) => onReplaceImage(event, index)}
-                  />
-                </label>
-              </div>
-            ))}
           </div>
-          {isMemory && (
-            <p className="mt-3 text-sm text-[#667779] dark:text-white/60">
-              Removed or replaced files remain in Cloudinary until deleted there.
-            </p>
-          )}
-        </div>
+        </>
+      )}
+
+      {!isTraining && !isProject && !isExperience && !isLesson && (!isWorkAchievement || images.length > 0) && (
+        <ItemImagesEditor
+          images={images}
+          itemTitle={item.title}
+          itemType={itemType}
+          maximumImages={maximumImages}
+          compact={false}
+          isMemory={isMemory}
+          busy={busy}
+          onUpload={onUpload}
+          onMoveImage={onMoveImage}
+          onRemoveImage={onRemoveImage}
+          onReplaceImage={onReplaceImage}
+        />
       )}
 
       <div className="flex flex-wrap gap-2 border-t border-[#dce7e4] pt-4 dark:border-white/10">
@@ -3735,5 +4482,118 @@ function ItemEditor({
         </button>
       </div>
     </article>
+  );
+}
+
+function ItemImagesEditor({
+  images,
+  itemTitle,
+  itemType,
+  maximumImages,
+  compact,
+  isMemory = false,
+  busy,
+  onUpload,
+  onMoveImage,
+  onRemoveImage,
+  onReplaceImage,
+}) {
+  const imageLimitReached = images.length >= maximumImages;
+
+  return (
+    <section className="min-w-0 rounded-xl border border-[#dce7e4] bg-white p-3.5 dark:border-white/10 dark:bg-[#102127]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold text-[#183037] dark:text-white">
+            Images
+          </h4>
+          <p className="mt-1 text-[11px] leading-5 text-[#71827d] dark:text-white/50">
+            {images.length} of {maximumImages} · JPG, PNG, or WEBP · 5 MB max each
+          </p>
+        </div>
+        <label className="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-lg border border-[#45b69a] bg-[#e8f7f2] px-3 py-2 text-sm font-semibold text-[#126d5b] transition hover:bg-[#d7f0e7] dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f]">
+          {imageLimitReached ? "Limit reached" : "Add images"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="sr-only"
+            disabled={busy || imageLimitReached}
+            onChange={(event) => onUpload(event, "images", null)}
+          />
+        </label>
+      </div>
+      {images.length > 0 && (
+        <div
+          className={`mt-3 grid gap-2.5 ${
+            compact
+              ? "grid-cols-2"
+              : isMemory
+                ? "grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+                : "grid-cols-2 sm:grid-cols-4"
+          }`}
+        >
+          {images.map((image, index) => (
+            <div
+              key={image.publicId}
+              className="min-w-0 space-y-2 rounded-lg border border-[#e2ece8] bg-[#f7fbfa] p-2 dark:border-white/10 dark:bg-[#0b1c22]"
+            >
+              <PortfolioImage
+                url={image.url}
+                alt={`${itemTitle || itemType} image ${index + 1}`}
+                className={`${isMemory ? "h-36 sm:h-40" : "h-24 sm:h-28"} w-full rounded-md`}
+              />
+              <p className="truncate text-[11px] text-[#526c63] dark:text-white/65">
+                {image.name}
+              </p>
+              <div className="flex justify-between gap-1 text-[10px] sm:text-xs">
+                <button
+                  type="button"
+                  disabled={busy || index === 0}
+                  onClick={() => onMoveImage(index, -1)}
+                  aria-label={`Move ${image.name || `image ${index + 1}`} earlier`}
+                  className="text-[#168e78] transition hover:text-[#0f766e] disabled:opacity-40 dark:text-[#5be0bf] dark:hover:text-[#a3f3df]"
+                >
+                  Earlier
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || index === images.length - 1}
+                  onClick={() => onMoveImage(index, 1)}
+                  aria-label={`Move ${image.name || `image ${index + 1}`} later`}
+                  className="text-[#168e78] transition hover:text-[#0f766e] disabled:opacity-40 dark:text-[#5be0bf] dark:hover:text-[#a3f3df]"
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onRemoveImage(image)}
+                  aria-label={`Remove ${image.name || `image ${index + 1}`}`}
+                  className="text-red-600 transition hover:text-red-700 disabled:opacity-40 dark:text-red-400"
+                >
+                  Remove
+                </button>
+              </div>
+              <label className="inline-flex min-h-8 cursor-pointer items-center rounded-md border border-[#45b69a] bg-[#e8f7f2] px-2 py-1 text-xs font-medium text-[#126d5b] transition hover:bg-[#d7f0e7] dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f]">
+                Replace
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={(event) => onReplaceImage(event, index)}
+                />
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
+      {isMemory && (
+        <p className="mt-3 text-xs leading-5 text-[#667779] dark:text-white/60">
+          Removed or replaced files remain in Cloudinary until deleted there.
+        </p>
+      )}
+    </section>
   );
 }

@@ -169,8 +169,8 @@ export default function HolidayEventCard({ item, index }) {
             <span className="rounded-full bg-[#e4f5ea] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#146b55] dark:bg-[#5be0bf]/15 dark:text-[#a7eed9]">
               {item.kind === "holiday" ? "Holiday" : "Event"}
             </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#e7d4a9] bg-[#fff7e5] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-[#815c20] dark:border-[#a98d53]/40 dark:bg-[#b99852]/10 dark:text-[#f3d9a0]">
-              <span aria-hidden="true" className="event-status-dot h-1.5 w-1.5 rounded-full bg-[#bd8b35]" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#f2aaa5] bg-gradient-to-r from-[#fff1ef] to-[#ffe1de] px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#b42318] shadow-[0_6px_18px_rgba(180,35,24,0.14)] dark:border-[#8f393b]/70 dark:from-[#482127] dark:to-[#351b20] dark:text-[#ffaaa8] dark:shadow-[0_6px_18px_rgba(239,68,68,0.2)]">
+              <span aria-hidden="true" className="event-status-dot h-2.5 w-2.5 rounded-full bg-[#dc2626] dark:bg-[#ff7777]" />
               Happening now
             </span>
           </div>
