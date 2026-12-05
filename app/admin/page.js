@@ -9,6 +9,7 @@ import {
   getDocs,
   onSnapshot,
   serverTimestamp,
+  setDoc,
   updateDoc,
   writeBatch,
 } from "firebase/firestore";
@@ -94,6 +95,27 @@ const ORGANIZATION_SUGGESTIONS = [
   "Accenture Inc.",
   "Pragmanila Solution Inc.",
 ];
+const BRAND_ICON_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const manilaDayFormatter = new Intl.DateTimeFormat("en-PH", {
+  weekday: "long",
+  timeZone: "Asia/Manila",
+});
+const manilaClockFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: true,
+});
+const manilaDateFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+const MANILA_WEATHER_URL =
+  "https://api.open-meteo.com/v1/forecast?latitude=14.5995&longitude=120.9842&current=temperature_2m%2Cweather_code%2Cis_day&temperature_unit=celsius&timezone=Asia%2FManila";
 const TRAINING_ORGANIZATION_SUGGESTIONS = [
   ...ORGANIZATION_SUGGESTIONS,
   "ACLC Legarda - TESDA",
@@ -103,6 +125,316 @@ const TRAINING_ORGANIZATION_SUGGESTIONS = [
   "TIP - Manila",
   "JASHS",
 ];
+
+async function fetchManilaWeather(signal) {
+  const response = await fetch(MANILA_WEATHER_URL, { signal });
+  if (!response.ok) {
+    throw new Error(`Open-Meteo returned HTTP ${response.status}.`);
+  }
+
+  const result = await response.json();
+  const current = result?.current;
+  if (
+    !current ||
+    typeof current.temperature_2m !== "number" ||
+    typeof current.weather_code !== "number"
+  ) {
+    throw new Error("Open-Meteo returned incomplete current weather data.");
+  }
+
+  return {
+    temperature: current.temperature_2m,
+    weatherCode: current.weather_code,
+    isDay: current.is_day === 1,
+  };
+}
+
+function getWeatherSummary(weatherCode, isDay) {
+  if (weatherCode === 0) {
+    return { label: isDay ? "Sunny" : "Clear", kind: isDay ? "sun" : "cloud" };
+  }
+  if (weatherCode === 1) {
+    return {
+      label: isDay ? "Mostly sunny" : "Mostly clear",
+      kind: isDay ? "sun" : "cloud",
+    };
+  }
+  if ([2, 3].includes(weatherCode)) {
+    return {
+      label: weatherCode === 2 ? "Partly cloudy" : "Cloudy",
+      kind: "cloud",
+    };
+  }
+  if ([45, 48].includes(weatherCode)) return { label: "Foggy", kind: "fog" };
+  if ([51, 53, 55, 56, 57].includes(weatherCode)) {
+    return { label: "Drizzle", kind: "rain" };
+  }
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(weatherCode)) {
+    return { label: "Rainy", kind: "rain" };
+  }
+  if ([71, 73, 75, 77, 85, 86].includes(weatherCode)) {
+    return { label: "Snow", kind: "cloud" };
+  }
+  if ([95, 96, 99].includes(weatherCode)) {
+    return { label: "Thunderstorms", kind: "storm" };
+  }
+  return { label: "Conditions unavailable", kind: "cloud" };
+}
+
+function WeatherIcon({ kind }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`admin-weather-icon admin-weather-icon--${kind} h-6 w-6 shrink-0 text-[#168e78] dark:text-[#5be0bf]`}
+    >
+      {kind === "sun" && (
+        <>
+          <g className="admin-weather-sun-rays">
+            <path
+              d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </g>
+          <circle
+            className="admin-weather-sun-core"
+            cx="12"
+            cy="12"
+            r="3.5"
+            fill="currentColor"
+          />
+        </>
+      )}
+      {kind === "cloud" && (
+        <path
+          className="admin-weather-cloud"
+          d="M7 18h10a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 6.82 8.6 4.75 4.75 0 0 0 7 18Z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {kind === "fog" && (
+        <path
+          className="admin-weather-fog"
+          d="M5 8h14M3 12h18M6 16h12"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      )}
+      {kind === "rain" && (
+        <>
+          <path
+            className="admin-weather-cloud"
+            d="M6.5 14.5h11a3.5 3.5 0 0 0 .35-6.98A5 5 0 0 0 8 6.8a4 4 0 0 0-1.5 7.7Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            className="admin-weather-rain"
+            d="m8 17-1 2m5-2-1 2m5-2-1 2"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {kind === "storm" && (
+        <>
+          <path
+            className="admin-weather-cloud"
+            d="M6.5 14h11a3.5 3.5 0 0 0 .35-6.98A5 5 0 0 0 8 6.3 4 4 0 0 0 6.5 14Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            className="admin-weather-lightning"
+            d="m13 14-3 4h2l-1 3 4-5h-2l1-2Z"
+            fill="currentColor"
+            stroke="currentColor"
+            strokeWidth=".8"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function AdminDayClock() {
+  const [now, setNow] = useState(null);
+  const [weather, setWeather] = useState({ status: "loading" });
+  const [weatherRetry, setWeatherRetry] = useState(0);
+
+  useEffect(() => {
+    const updateTime = () => setNow(new Date());
+    updateTime();
+    const intervalId = window.setInterval(updateTime, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  useEffect(() => {
+    let isCurrent = true;
+    const controller = new AbortController();
+    const loadWeather = async () => {
+      try {
+        const currentWeather = await fetchManilaWeather(controller.signal);
+        if (isCurrent) setWeather({ status: "ready", ...currentWeather });
+      } catch (weatherError) {
+        if (!isCurrent || controller.signal.aborted) return;
+        console.error("Could not load current Manila weather:", weatherError);
+        setWeather({ status: "error" });
+      }
+    };
+
+    void loadWeather();
+    const intervalId = window.setInterval(() => {
+      void loadWeather();
+    }, 15 * 60 * 1000);
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+      window.clearInterval(intervalId);
+    };
+  }, [weatherRetry]);
+
+  const dateLabel = now ? manilaDateFormatter.format(now) : "Today";
+  const weatherSummary =
+    weather.status === "ready"
+      ? getWeatherSummary(weather.weatherCode, weather.isDay)
+      : null;
+
+  return (
+    <div className="animate-admin-day-overview relative z-10 w-full border-t border-[#dce7e4] pt-3 dark:border-white/10 xl:w-auto xl:max-w-[52%] xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0">
+      <p className="admin-date-label mb-2 text-center text-xs font-bold uppercase tracking-[0.16em] text-[#168e78] dark:text-[#5be0bf] sm:text-sm">
+        {dateLabel}
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <time
+          dateTime={now ? now.toISOString() : undefined}
+          className="inline-flex w-fit items-center gap-2 rounded-full border border-[#d5e8e1] bg-white/80 px-3.5 py-2 text-sm font-semibold tabular-nums text-[#36554b] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#21b995]/50 hover:shadow-md dark:border-white/10 dark:bg-white/5 dark:text-white/75 motion-reduce:transform-none motion-reduce:transition-none"
+        >
+          <span
+            aria-hidden="true"
+            className="admin-clock-live-dot h-2 w-2 rounded-full bg-[#21b995]"
+          />
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            className="h-5 w-5 text-[#168e78] dark:text-[#5be0bf]"
+          >
+            <circle
+              cx="10"
+              cy="10"
+              r="7.25"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path
+              className="admin-clock-ticking-hand"
+              d="M10 10V5.75"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="m10 10 2.8 1.65"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span>{now ? manilaClockFormatter.format(now) : "--:--:-- --"}</span>
+          <span className="text-[10px] font-bold tracking-wide text-[#82938b] dark:text-white/40">
+            PHT
+          </span>
+        </time>
+        {weather.status === "ready" && weatherSummary ? (
+          <div
+            aria-label={`${Math.round(weather.temperature)} degrees Celsius, ${weatherSummary.label}, Manila`}
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-[#d5e8e1] bg-white/80 px-3.5 py-2 text-sm shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#21b995]/50 hover:shadow-md dark:border-white/10 dark:bg-white/5 motion-reduce:transform-none motion-reduce:transition-none"
+          >
+            <WeatherIcon kind={weatherSummary.kind} />
+            <span className="text-sm font-bold tabular-nums text-[#36554b] dark:text-white/85">
+              {Math.round(weather.temperature)}°C
+            </span>
+            <span className="font-medium text-[#667779] dark:text-white/60">
+              {weatherSummary.label} · Manila
+            </span>
+          </div>
+        ) : weather.status === "error" ? (
+          <button
+            type="button"
+            onClick={() => {
+              setWeather({ status: "loading" });
+              setWeatherRetry((current) => current + 1);
+            }}
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-300/70 bg-amber-50/80 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-200/15 dark:bg-amber-300/10 dark:text-amber-200 dark:hover:bg-amber-300/15"
+          >
+            Weather unavailable · Retry
+          </button>
+        ) : (
+          <div
+            role="status"
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-[#d5e8e1] bg-white/70 px-3.5 py-2 text-xs font-medium text-[#667779] dark:border-white/10 dark:bg-white/5 dark:text-white/55"
+          >
+            <span className="admin-clock-live-dot h-2 w-2 rounded-full bg-[#21b995]" />
+            Loading Manila weather…
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AdminWelcomeGreeting() {
+  const [dayName, setDayName] = useState(null);
+
+  useEffect(() => {
+    const updateDay = () => setDayName(manilaDayFormatter.format(new Date()));
+    updateDay();
+    const intervalId = window.setInterval(updateDay, 60 * 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  return (
+    <div className="animate-admin-header-center group relative flex min-h-28 items-center justify-between overflow-hidden rounded-3xl border border-[#cfe4dc] bg-gradient-to-br from-[#effaf5] via-white to-[#e6f5f1] p-5 shadow-[0_18px_40px_-28px_rgba(22,142,120,0.42)] transition duration-300 hover:-translate-y-0.5 hover:border-[#21b995]/55 hover:shadow-[0_22px_46px_-26px_rgba(22,142,120,0.45)] dark:border-[#5be0bf]/15 dark:from-[#142b2e] dark:via-[#102127] dark:to-[#123a31] dark:shadow-[0_18px_40px_-28px_rgba(91,224,191,0.2)] sm:p-6 motion-reduce:transform-none motion-reduce:transition-none">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-[#21b995]/10 blur-3xl transition-opacity duration-300 group-hover:opacity-100 dark:bg-[#5be0bf]/10"
+      />
+      <div className="relative z-10 w-full min-w-0 text-center sm:w-auto sm:text-left">
+        <h2 className="text-xl font-extrabold leading-tight tracking-tight text-[#122126] dark:text-white sm:text-2xl lg:text-3xl">
+          Welcome back, Alexis!
+        </h2>
+        <p className="mt-1.5 text-sm font-medium text-[#526c63] dark:text-white/65">
+          {dayName ? `Happy ${dayName}!` : "Welcome back!"}
+        </p>
+      </div>
+      <div
+        aria-hidden="true"
+        className="admin-greeting-sparkle relative z-10 ml-4 hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#cfe4dc] bg-white/75 text-[#168e78] shadow-sm sm:flex dark:border-white/10 dark:bg-white/5 dark:text-[#5be0bf]"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
+          <path d="m12 2.5 2.2 6.1 6.3 2.1-6.3 2.2-2.2 6.1-2.1-6.1-6.2-2.2 6.2-2.1L12 2.5Z" />
+          <circle cx="19" cy="5" r="1.2" />
+          <circle cx="5" cy="19" r="1" />
+        </svg>
+      </div>
+    </div>
+  );
+}
 
 function getItemLabel(section, item) {
   if (section === "highlights") {
@@ -188,7 +520,8 @@ const newItem = (section, order) => ({
 });
 
 export default function AdminPage() {
-  const { home: siteHome } = usePortfolio();
+  const { home: siteHome, branding } = usePortfolio();
+  const brandIconInputRef = useRef(null);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState("");
@@ -649,6 +982,62 @@ export default function AdminPage() {
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const uploadSiteIcon = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    if (!BRAND_ICON_TYPES.has(file.type)) {
+      showActionError(
+        "Choose a PNG, JPG, WEBP, or GIF image for the logo and favicon.",
+      );
+      return;
+    }
+    if (!db) {
+      showActionError("Firebase is not configured, so the logo cannot be saved.");
+      return;
+    }
+
+    setUploading(true);
+    setError("");
+    setMessage("");
+    setActionModal({
+      status: "loading",
+      message: "Uploading the logo and updating the site favicon. Please wait.",
+    });
+
+    let uploadedIcon = null;
+    try {
+      const [asset] = await uploadCloudinaryFiles([file]);
+      if (!asset) throw new Error("Cloudinary did not return the uploaded image.");
+      uploadedIcon = asset;
+      await setDoc(
+        doc(db, "publicContent", "branding"),
+        { icon: asset, updatedAt: serverTimestamp() },
+        { merge: true },
+      );
+      const successMessage = "The site logo and favicon were updated.";
+      setMessage(successMessage);
+      setMessageTone("success");
+      setActionModal({ status: "success", message: successMessage });
+    } catch (uploadError) {
+      console.error("Could not update site branding:", uploadError);
+      const errorMessage =
+        uploadError instanceof Error
+          ? uploadError.message
+          : "An unexpected problem stopped the logo upload.";
+      setActionModal({
+        status: "error",
+        message: uploadedIcon
+          ? `The image uploaded, but could not be saved as the site logo and favicon. ${errorMessage}`
+          : errorMessage,
+      });
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -1483,73 +1872,157 @@ export default function AdminPage() {
           onClose={closeActionModal}
         />
       )}
-      <div
-        className="animate-admin-enter relative z-20 mb-8 flex flex-col gap-5 overflow-visible rounded-3xl border border-[#dce7e4] bg-gradient-to-br from-white via-white to-[#eaf7f1] p-5 shadow-sm dark:border-white/10 dark:from-[#102127] dark:via-[#102127] dark:to-[#12352f] sm:flex-row sm:items-center sm:justify-between sm:p-7"
-      >
+      <div className="animate-admin-enter relative z-20 mb-8 overflow-visible rounded-[2rem] border border-[#d8e6e1] bg-gradient-to-br from-white via-white to-[#eaf7f1] p-3 shadow-[0_24px_70px_-46px_rgba(18,33,38,0.45)] dark:border-white/10 dark:from-[#102127] dark:via-[#102127] dark:to-[#12352f] sm:p-4 lg:p-5">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]"
         >
+          <div className="absolute inset-x-8 top-0 h-[2px] overflow-hidden bg-gradient-to-r from-transparent via-[#21b995]/25 to-transparent">
+            <div className="admin-header-shimmer h-full w-1/3 bg-gradient-to-r from-transparent via-[#21b995] to-transparent" />
+          </div>
           <div className="absolute -right-10 -top-20 h-48 w-48 rounded-full border border-[#168e78]/10 dark:border-[#5be0bf]/10" />
         </div>
-        <div className="relative z-10 flex min-w-0 flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
-          <PortfolioImage
-            url="/icon.png"
-            alt="Portfolio website favicon"
-            objectFit="contain"
-            transparent
-            fallbackText={siteInitials}
-            fallbackClassName="text-lg font-bold tracking-wide text-[#5be0bf]"
-            className="animate-admin-brand-mark-enter h-12 w-12 shrink-0 rounded-2xl border border-[#5be0bf]/25 bg-[#07191c] p-1 shadow-[0_8px_20px_rgba(7,25,28,0.2)] sm:h-14 sm:w-14"
-          />
-          <div
-            className="animate-admin-brand-copy min-w-0 text-center sm:text-left"
-            style={{ animationDelay: "90ms" }}
-          >
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#168e78] dark:text-[#5be0bf]">
-              Portfolio workspace
-            </p>
-            <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-[#122126] dark:text-white sm:text-3xl">
-              Portfolio Studio
-            </h1>
-            <div className="mt-2 inline-flex max-w-full flex-col items-center gap-1 rounded-xl border border-[#dce7e4] bg-white/80 px-3 py-2 dark:border-white/10 dark:bg-white/5 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:py-1.5">
-              <span className="flex items-center gap-2 text-[11px] text-[#667779] dark:text-white/50">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1aab82] shadow-[0_0_0_3px_rgba(26,171,130,0.12)]" />
-                Signed in as
-              </span>
-              <span className="min-w-0 max-w-full break-words text-xs font-medium text-[#365054] dark:text-white/75">
-                {user.email}
-              </span>
+        <div className="relative z-10 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-5">
+          <div className="min-w-0 space-y-4">
+            <div className="relative z-10 flex min-w-0 flex-col gap-4 rounded-3xl border border-[#dce7e4]/80 bg-white/75 p-4 text-left shadow-sm dark:border-white/10 dark:bg-[#102127]/65 sm:p-5 xl:flex-row xl:items-center xl:justify-between">
+              <input
+                ref={brandIconInputRef}
+                id="site-brand-icon-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                aria-label="Upload a new logo and favicon"
+                className="sr-only"
+                disabled={busy || uploading}
+                onChange={uploadSiteIcon}
+              />
+              <div className="flex min-w-0 flex-col items-center gap-3 text-center sm:flex-row sm:gap-4 sm:text-left">
+                <div className="group relative h-14 w-14 shrink-0 sm:h-16 sm:w-16">
+                  <PortfolioImage
+                    url={branding.icon?.url || "/icon.png"}
+                    alt="Portfolio website logo"
+                    objectFit="contain"
+                    transparent
+                    fallbackText={siteInitials}
+                    fallbackClassName="text-lg font-bold tracking-wide text-[#5be0bf]"
+                    className="animate-admin-brand-mark-enter h-14 w-14 rounded-2xl border border-[#5be0bf]/30 bg-[#07191c] p-1 shadow-[0_12px_28px_rgba(7,25,28,0.22)] ring-4 ring-white/70 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none sm:h-16 sm:w-16 dark:ring-white/5"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => brandIconInputRef.current?.click()}
+                    disabled={busy || uploading}
+                    aria-label="Edit logo and favicon"
+                    aria-controls="site-brand-icon-input"
+                    title="Edit logo and favicon"
+                    className="absolute -bottom-1 -right-1 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#168e78] text-white shadow-md transition duration-200 hover:scale-110 hover:bg-[#0f766e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21b995] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#102127] dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] motion-reduce:transition-none"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="h-3.5 w-3.5"
+                    >
+                      <path
+                        d="m12.8 4.2 3 3M4 16l3.2-.7L16 6.5a1.4 1.4 0 0 0-2-2l-8.8 8.8L4 16Z"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
+                <div
+                  className="animate-admin-brand-copy min-w-0 text-center sm:text-left"
+                  style={{ animationDelay: "90ms" }}
+                >
+                  <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-[#168e78] dark:text-[#5be0bf]">
+                    Portfolio workspace
+                  </p>
+                  <h1 className="whitespace-nowrap text-2xl font-bold tracking-tight text-[#122126] dark:text-white sm:text-3xl">
+                    Portfolio Studio
+                  </h1>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <div className="inline-flex max-w-full flex-col items-center gap-1 rounded-full border border-[#dce7e4] bg-white/80 px-3 py-2 shadow-sm dark:border-white/10 dark:bg-white/5 sm:flex-row sm:gap-2 sm:py-1.5">
+                      <span className="flex items-center gap-2 text-[11px] text-[#667779] dark:text-white/50">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1aab82] shadow-[0_0_0_3px_rgba(26,171,130,0.12)]" />
+                        Signed in as
+                      </span>
+                      <span className="min-w-0 max-w-full break-words text-xs font-medium text-[#365054] dark:text-white/75">
+                        {user.email}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <AdminDayClock />
+            </div>
+            <AdminWelcomeGreeting />
+          </div>
+          <div className="animate-admin-header-actions relative z-20 flex flex-col gap-5 rounded-3xl border border-[#dce7e4]/80 bg-gradient-to-br from-white/90 to-[#f0f8f5]/90 p-4 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-[#21b995]/40 hover:shadow-lg dark:border-white/10 dark:from-[#142b2e] dark:to-[#102127] sm:p-5 motion-reduce:transform-none motion-reduce:transition-none">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#168e78] dark:text-[#5be0bf]">
+                  Workspace
+                </p>
+                <h2 className="mt-1 text-lg font-bold tracking-tight text-[#122126] dark:text-white">
+                  Quick actions
+                </h2>
+                <p className="mt-1 text-xs text-[#667779] dark:text-white/50">
+                  Keep your portfolio up to date.
+                </p>
+              </div>
+              <AdminNotificationBell
+                notifications={notifications}
+                onOpen={openNotification}
+              />
+            </div>
+            <div className="mt-auto grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+              <button
+                type="button"
+                onClick={importCv}
+                disabled={busy || uploading}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#168e78] px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-12px_rgba(22,142,120,0.8)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#0f766e] hover:shadow-lg active:translate-y-0 disabled:opacity-50 dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] motion-reduce:transform-none motion-reduce:transition-none"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="h-4 w-4"
+                >
+                  <path
+                    d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Import and publish CV
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={busy}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cbd9d5] bg-white/70 px-4 py-2 text-sm font-medium shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#21b995] hover:bg-white hover:shadow-md active:translate-y-0 disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:hover:border-[#4ed8b6] dark:hover:bg-white/10 motion-reduce:transform-none motion-reduce:transition-none"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="h-4 w-4"
+                >
+                  <path
+                    d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8m4-3 3-3-3-3m3 3H8"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Sign out
+              </button>
             </div>
           </div>
-        </div>
-        <div className="relative z-20 flex w-full flex-col items-end gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
-          <div className="flex items-center gap-2">
-            <AdminNotificationBell
-              notifications={notifications}
-              onOpen={openNotification}
-            />
-            <button
-              type="button"
-              onClick={importCv}
-              disabled={busy || uploading}
-              className="min-h-11 rounded-xl bg-[#168e78] px-4 py-2 font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#0f766e] disabled:opacity-50 dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] sm:whitespace-nowrap"
-            >
-              Import and publish CV
-            </button>
-          </div>
-          <span
-            aria-hidden="true"
-            className="hidden h-8 w-px bg-[#dce7e4] dark:bg-white/15 sm:block"
-          />
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={busy}
-            className="min-h-11 rounded-xl border border-[#cbd9d5] bg-white/70 px-4 py-2 font-medium transition duration-200 hover:-translate-y-0.5 hover:border-[#21b995] dark:border-white/15 dark:bg-white/5 dark:hover:border-[#4ed8b6]"
-          >
-            Sign out
-          </button>
         </div>
       </div>
 

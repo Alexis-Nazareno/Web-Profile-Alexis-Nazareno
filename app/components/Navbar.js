@@ -7,12 +7,12 @@ import { usePortfolio } from "./PortfolioProvider";
 import DarkModeToggle from "./DarkModeToggle";
 import PortfolioImage from "./PortfolioImage";
 import { NavbarSkeleton } from "./PortfolioSkeleton";
+import SiteSearchPanel from "./SiteSearchPanel";
 
 const links = [
   ["About", "/about"],
   ["Projects", "/projects"],
   ["Training", "/achievements"],
-  ["Contact", "/contact"],
 ];
 
 const contactCtaClassName =
@@ -55,8 +55,25 @@ function ContactCta({ className = "", onClick }) {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-4 w-4"
+    >
+      <circle cx="10.8" cy="10.8" r="6.8" />
+      <path strokeLinecap="round" d="m16 16 4.5 4.5" />
+    </svg>
+  );
+}
+
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const headerRef = useRef(null);
   const menuButtonRef = useRef(null);
   const pathname = usePathname();
@@ -112,6 +129,10 @@ export default function Navbar() {
       {label}
     </Link>
   ));
+  const openSearch = () => {
+    setMenuOpen(false);
+    setSearchOpen(true);
+  };
 
   return (
     <header ref={headerRef} className="sticky top-0 z-50 border-b border-white/10 bg-[#0a171d]/95 text-white shadow-[0_8px_28px_rgba(4,17,22,0.12)]">
@@ -143,12 +164,29 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-8 lg:flex">
           {navLinks}
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Search the public site"
+            className="inline-flex items-center gap-2 text-sm font-medium text-white/70 transition hover:text-[#5be0bf] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5be0bf]"
+          >
+            <SearchIcon />
+            Search
+          </button>
           <DarkModeToggle />
           <ContactCta />
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
           <DarkModeToggle />
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Search the public site"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white transition hover:border-[#5be0bf]/50 hover:text-[#83e8cc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5be0bf]"
+          >
+            <SearchIcon />
+          </button>
           <button
             ref={menuButtonRef}
             type="button"
@@ -223,12 +261,23 @@ export default function Navbar() {
               </svg>
             </Link>
           ))}
+            <button
+              type="button"
+              onClick={openSearch}
+              className="mobile-navigation-link group grid min-h-12 grid-cols-[96px_20px] items-center justify-center gap-2 border-b border-white/[0.07] px-1 text-xl font-semibold tracking-tight text-white/80 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#5be0bf] motion-reduce:transition-none"
+            >
+              <span className="text-left">Search</span>
+              <SearchIcon />
+            </button>
           </div>
           <div className="mt-7 flex justify-center">
             <ContactCta className="mobile-contact-cta" onClick={() => setMenuOpen(false)} />
           </div>
         </div>
       </nav>
+      {searchOpen && (
+        <SiteSearchPanel onClose={() => setSearchOpen(false)} />
+      )}
     </header>
   );
 }

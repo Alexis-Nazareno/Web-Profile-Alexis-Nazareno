@@ -2,6 +2,7 @@
 
 import PortfolioImage from "./PortfolioImage";
 import RichTextContent from "./RichTextContent";
+import { searchAnchorId } from "../../lib/siteSearch.mjs";
 
 export default function PortfolioCard({
   item,
@@ -14,7 +15,10 @@ export default function PortfolioCard({
   const isProject = kind === "project";
 
   return (
-    <article className={`group overflow-hidden rounded-[1.4rem] border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition duration-300 hover:-translate-y-1 hover:border-[#65c9a9] hover:shadow-[0_18px_42px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 dark:hover:shadow-[0_18px_42px_rgba(0,0,0,0.25)] ${!isProject ? "training-card-shine" : ""} ${showcase && isProject ? "project-showcase-card" : ""}`}>
+    <article
+      id={isProject && item.id != null ? searchAnchorId("Project", item.id) : undefined}
+      className={`scroll-mt-24 group overflow-hidden rounded-[1.4rem] border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition duration-300 hover:-translate-y-1 hover:border-[#65c9a9] hover:shadow-[0_18px_42px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 dark:hover:shadow-[0_18px_42px_rgba(0,0,0,0.25)] ${!isProject ? "training-card-shine" : ""} ${showcase && isProject ? "project-showcase-card" : ""}`}
+    >
       {images.length > 0 ? (
         <div className={`grid aspect-[1.8/1] grid-cols-2 gap-1 overflow-hidden bg-[#e8f1ee] dark:bg-[#183037] ${!isProject && images.length > 2 ? "grid-rows-2" : ""}`}>
           {images.slice(0, 3).map((image, index) => (

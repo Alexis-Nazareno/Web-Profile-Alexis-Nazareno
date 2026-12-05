@@ -7,8 +7,10 @@ import PortfolioImage from "../components/PortfolioImage";
 import SectionHeading from "../components/SectionHeading";
 import { AboutSkeleton } from "../components/PortfolioSkeleton";
 import RichTextContent from "../components/RichTextContent";
+import ScrollToHash from "../components/ScrollToHash";
 import { formatExperienceDateRange } from "../../lib/experienceDates";
 import { MAX_ABOUT_PHOTOS } from "../../lib/portfolio";
+import { searchAnchorId } from "../../lib/siteSearch.mjs";
 
 export default function AboutPage() {
   const { home, about, experience, loading } = usePortfolio();
@@ -353,7 +355,7 @@ export default function AboutPage() {
       </dialog>
 
       {experience.length > 0 && (
-        <section className="mt-20 md:mt-28">
+        <section id="experience" className="mt-20 md:mt-28">
           <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.25em] text-[#168e78] dark:text-[#5be0bf]">
@@ -387,12 +389,13 @@ export default function AboutPage() {
               return (
                 <article
                   key={item.id}
+                  id={searchAnchorId("Experience", item.id)}
                   style={
                     timelineVisible
                       ? { animationDelay: `${index * 130}ms` }
                       : undefined
                   }
-                  className={`relative pb-7 last:pb-0 ${
+                  className={`scroll-mt-24 relative pb-7 last:pb-0 ${
                     timelineVisible ? "animate-experience-card-enter" : ""
                   }`}
                 >
@@ -455,6 +458,7 @@ export default function AboutPage() {
           </div>
         </section>
       )}
+      <ScrollToHash />
     </div>
   );
 }

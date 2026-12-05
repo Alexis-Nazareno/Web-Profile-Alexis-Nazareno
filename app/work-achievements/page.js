@@ -9,6 +9,9 @@ import PdfDocumentViewer from "../components/PdfDocumentViewer";
 import { usePortfolio } from "../components/PortfolioProvider";
 import RichTextContent from "../components/RichTextContent";
 import { sortTrainingByDate } from "../../lib/trainingDates.mjs";
+import ScrollToHash from "../components/ScrollToHash";
+import useSearchItemPage from "../components/useSearchItemPage";
+import { searchAnchorId } from "../../lib/siteSearch.mjs";
 
 const DOCUMENTS_PER_PAGE = 6;
 
@@ -95,6 +98,7 @@ export default function WorkAchievementsPage() {
   );
   const filter = useOrganizationFilter(documents);
   const [page, setPage] = useState(1);
+  useSearchItemPage(filter.visibleEntries, DOCUMENTS_PER_PAGE, setPage);
   const pageCount = Math.max(
     1,
     Math.ceil(filter.visibleEntries.length / DOCUMENTS_PER_PAGE),
@@ -139,7 +143,8 @@ export default function WorkAchievementsPage() {
             {pageEntries.map(({ item }, pageIndex) => (
               <article
                 key={item.id}
-                className="group relative flex min-w-0 overflow-hidden rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:border-[#60c9aa] hover:shadow-[0_18px_38px_rgba(16,54,48,0.13)] motion-reduce:transition-none dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#5be0bf]/60 dark:hover:shadow-[0_18px_38px_rgba(0,0,0,0.32)]"
+                id={searchAnchorId("Work Achievement", item.id)}
+                className="scroll-mt-24 group relative flex min-w-0 overflow-hidden rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:border-[#60c9aa] hover:shadow-[0_18px_38px_rgba(16,54,48,0.13)] motion-reduce:transition-none dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#5be0bf]/60 dark:hover:shadow-[0_18px_38px_rgba(0,0,0,0.32)]"
               >
                 <div
                   aria-hidden="true"
@@ -217,6 +222,7 @@ export default function WorkAchievementsPage() {
         document={selectedDocument}
         onClose={() => setSelectedDocument(null)}
       />
+      <ScrollToHash key={currentPage} />
     </div>
   );
 }
