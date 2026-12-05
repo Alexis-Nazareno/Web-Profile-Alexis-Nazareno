@@ -4,10 +4,13 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { usePortfolio } from "../components/PortfolioProvider";
 import CollectionHeader from "../components/CollectionHeader";
 import OrganizationFilters, { useOrganizationFilter } from "../components/OrganizationFilters";
+import CollectionPagination from "../components/CollectionPagination";
 import PortfolioImage from "../components/PortfolioImage";
 import RichTextContent from "../components/RichTextContent";
 import { AchievementsSkeleton } from "../components/PortfolioSkeleton";
 import { sortTrainingByDate } from "../../lib/trainingDates.mjs";
+
+const TRAINING_PER_PAGE = 6;
 
 function TrainingCard({ item }) {
   const [flipped, setFlipped] = useState(false);
@@ -124,6 +127,17 @@ function TrainingCard({ item }) {
 export default function AchievementsPage() {
   const { achievements, loading } = usePortfolio();
   const filter = useOrganizationFilter(sortTrainingByDate(achievements));
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filter.visibleEntries.length / TRAINING_PER_PAGE),
+  );
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * TRAINING_PER_PAGE;
+  const pageEntries = filter.visibleEntries.slice(
+    pageStart,
+    pageStart + TRAINING_PER_PAGE,
+  );
 
   if (loading) return <AchievementsSkeleton />;
 
@@ -145,9 +159,17 @@ export default function AchievementsPage() {
             groupLabel="Filter training and certificates by organization"
             total={achievements.length}
             filter={filter}
+            onSelectionChange={() => setPage(1)}
+          />
+          <CollectionPagination
+            itemCount={filter.visibleEntries.length}
+            currentPage={currentPage}
+            pageSize={TRAINING_PER_PAGE}
+            itemLabel="training and certificates"
+            onPageChange={setPage}
           />
           <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {filter.visibleEntries.map(({ item }) => (
+            {pageEntries.map(({ item }) => (
               <TrainingCard key={item.id} item={item} />
             ))}
           </div>

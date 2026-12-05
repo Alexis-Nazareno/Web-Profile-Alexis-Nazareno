@@ -8,6 +8,7 @@ import {
   parseLessonImport,
 } from "../../lib/lessonImport.mjs";
 import { getHighlightSchedule } from "../../lib/highlightSchedule.mjs";
+import ManilaDateTimePicker from "../components/ManilaDateTimePicker";
 
 const fieldClass =
   "w-full rounded-lg border border-[#cbd9d5] bg-white px-3 py-2.5 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white";
@@ -171,24 +172,33 @@ export default function BulkContentImport({ section, busy, onSave }) {
   };
 
   const field = (item, index, name, label, options = {}) => (
-    <label className={`block ${options.className || ""}`}>
-      <span className="mb-1 block text-sm font-medium">{label}</span>
-      {options.multiline ? (
+    options.type === "datetime-local" ? (
+      <ManilaDateTimePicker
+        label={label}
+        value={item[name] || ""}
+        onChange={(value) => update(index, name, value)}
+        className={options.className}
+      />
+    ) : (
+      <label className={`block ${options.className || ""}`}>
+        <span className="mb-1 block text-sm font-medium">{label}</span>
+        {options.multiline ? (
         <textarea
           rows={4}
           value={item[name] || ""}
           onChange={(event) => update(index, name, event.target.value)}
           className={fieldClass}
         />
-      ) : (
+        ) : (
         <input
           type={options.type || "text"}
           value={item[name] || ""}
           onChange={(event) => update(index, name, event.target.value)}
           className={fieldClass}
         />
-      )}
-    </label>
+        )}
+      </label>
+    )
   );
 
   if (!options) return null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePortfolio } from "./components/PortfolioProvider";
 import PortfolioCard from "./components/PortfolioCard";
@@ -64,6 +64,65 @@ function DownloadIcon() {
   );
 }
 
+function AnimatedCount({ value, index }) {
+  const countRef = useRef(null);
+  const [count, setCount] = useState(value);
+  const [active, setActive] = useState(false);
+  const delay = index * 140;
+
+  useEffect(() => {
+    const element = countRef.current;
+    if (
+      !element ||
+      typeof IntersectionObserver === "undefined" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return undefined;
+    }
+
+    let frameId;
+    let timeoutId;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      setActive(true);
+      timeoutId = window.setTimeout(() => {
+        const duration = 1050;
+        let startTime;
+
+        const updateCount = (timestamp) => {
+          if (startTime === undefined) startTime = timestamp;
+          const progress = Math.min((timestamp - startTime) / duration, 1);
+          const easedProgress = 1 - (1 - progress) ** 4;
+          setCount(Math.round(value * easedProgress));
+          if (progress < 1) frameId = window.requestAnimationFrame(updateCount);
+        };
+
+        setCount(0);
+        frameId = window.requestAnimationFrame(updateCount);
+      }, delay);
+    }, { threshold: 0.5 });
+
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      if (frameId !== undefined) window.cancelAnimationFrame(frameId);
+    };
+  }, [delay, value]);
+
+  return (
+    <span
+      ref={countRef}
+      aria-hidden="true"
+      style={{ "--stat-count-delay": `${delay}ms` }}
+      className={`statistic-count ${active ? "statistic-count-active" : ""} text-right text-3xl font-semibold tracking-tight text-[#168e78] tabular-nums transition-transform duration-300 group-hover:scale-110 motion-reduce:transition-none sm:text-left dark:text-[#5be0bf]`}
+    >
+      {String(count).padStart(2, "0")}
+    </span>
+  );
+}
+
 export default function HomePage() {
   const {
     home,
@@ -115,6 +174,31 @@ export default function HomePage() {
   const visibleHighlights = highlights.filter((item) =>
     isHighlightActive(item, scheduleNow),
   );
+  const visibleHolidayCount = visibleHighlights.filter(
+    (item) => item.kind === "holiday",
+  ).length;
+  const visibleEventCount = visibleHighlights.length - visibleHolidayCount;
+  const highlightContent =
+    visibleHolidayCount && visibleEventCount
+      ? {
+          category: "Culture & Community",
+          title: "Holidays & Events",
+          description:
+            "The stories behind the days we celebrate and the events that bring people together.",
+        }
+      : visibleHolidayCount
+        ? {
+            category: "Holiday",
+            title: "Seasons of Celebration",
+            description:
+              "Honoring the traditions, meaningful days, and celebrations that bring us together.",
+          }
+        : {
+            category: "Event",
+            title: "Moments That Matter",
+            description:
+              "Discover the gatherings, experiences, and special occasions worth remembering.",
+          };
   const statistics = [
     { value: projects.length, label: "Selected projects", href: "/projects" },
     { value: experience.length, label: "Work experiences", href: "/about" },
@@ -192,15 +276,14 @@ export default function HomePage() {
 
       <section className="border-b border-[#e3ece8] bg-white dark:border-white/10 dark:bg-[#0d1d23]">
         <div className="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-[#e3ece8] px-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 md:px-8 dark:divide-white/10">
-          {statistics.map((stat) => (
+          {statistics.map((stat, index) => (
             <Link
               key={stat.label}
               href={stat.href}
+              aria-label={`${String(stat.value).padStart(2, "0")} ${stat.label}`}
               className="group relative grid min-h-24 grid-cols-[3rem_10rem] items-center justify-center gap-4 overflow-hidden px-4 py-5 transition-colors duration-300 hover:bg-[#f4fbf8] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#168e78] motion-reduce:transition-none sm:flex sm:px-7 sm:py-6 dark:hover:bg-white/[0.04] dark:focus-visible:outline-[#5be0bf]"
             >
-              <span className="text-right text-3xl font-semibold tracking-tight text-[#168e78] tabular-nums transition-transform duration-300 group-hover:scale-110 motion-reduce:transition-none sm:text-left dark:text-[#5be0bf]">
-                {String(stat.value).padStart(2, "0")}
-              </span>
+              <AnimatedCount value={stat.value} index={index} />
               <span className="flex min-h-10 items-center whitespace-nowrap text-xs leading-5 text-[#6e7c7e] dark:text-white/55">
                 {stat.label}
               </span>
@@ -218,22 +301,24 @@ export default function HomePage() {
       {visibleHighlights.length > 0 && (
         <section
           aria-labelledby="holidays-events-heading"
-          className="bg-[#f7faf9] py-20 dark:bg-[#09171d] md:py-28"
+          className="bg-[#f3f8f6] py-16 dark:bg-[#09171d] sm:py-20 md:py-24"
         >
           <div className="mx-auto max-w-6xl px-5 md:px-8">
-            <div className="mb-10 max-w-2xl">
-              <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#168e78] dark:text-[#5be0bf]">
-                Culture &amp; community
+            <div className="animate-event-heading mb-10 flex flex-col items-center text-center sm:mb-12">
+              <p className="mb-5 flex items-center justify-center gap-3 text-[11px] font-bold uppercase tracking-[0.22em] text-[#168e78] dark:text-[#5be0bf]">
+                <span aria-hidden="true" className="h-px w-8 bg-current opacity-60" />
+                {highlightContent.category}
+                <span aria-hidden="true" className="h-px w-8 bg-current opacity-60" />
               </p>
               <h2
                 id="holidays-events-heading"
-                className="text-3xl font-semibold tracking-[-0.04em] text-[#122126] dark:text-white sm:text-5xl"
+                className="event-heading-shine max-w-4xl text-4xl font-semibold leading-[1.05] tracking-[-0.055em] text-[#122126] sm:text-5xl lg:text-6xl dark:text-white"
               >
-                Holidays &amp; Events
+                {highlightContent.title}
               </h2>
-              <p className="mt-4 text-sm leading-7 text-[#68797c] dark:text-white/60 sm:text-base">
-                The stories behind the days we celebrate and the events that
-                bring people together.
+              <span aria-hidden="true" className="event-heading-accent mt-5 h-1 w-12 rounded-full bg-[#168e78] dark:bg-[#5be0bf]" />
+              <p className="mt-5 max-w-2xl text-sm leading-7 text-[#596e6d] sm:text-base sm:leading-8 dark:text-white/65">
+                {highlightContent.description}
               </p>
             </div>
             <div className="space-y-7">
@@ -432,6 +517,8 @@ export default function HomePage() {
                   key={achievement.id}
                   item={achievement}
                   kind="achievement"
+                  centerTitle
+                  centerMetadata
                 />
               ))}
             </div>

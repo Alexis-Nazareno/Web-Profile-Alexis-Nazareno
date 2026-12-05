@@ -8,10 +8,50 @@ const getThemeOptions = () => {
   return {
     backgroundColor: isDark ? 0x07192f : 0xf7faf9,
     backgroundAlpha: 0,
-    color1: isDark ? 0x23a98c : 0x07503f,
-    color2: isDark ? 0x5be0bf : 0x0b7052,
+    color1: isDark ? 0x23a98c : 0x078a76,
+    color2: isDark ? 0x5be0bf : 0xff6978,
+    colorMode: isDark ? "varianceGradient" : "variance",
   };
 };
+
+function updateBirdColors(effect) {
+  const gradient = effect.options.colorMode.includes("Gradient");
+  const geometry = effect.scene?.children.find((child) =>
+    child.geometry?.getAttribute("birdColor"),
+  )?.geometry;
+
+  if (geometry) {
+    const colors = geometry.getAttribute("birdColor");
+    const birdCount = colors.count / 9;
+    let previousBird = -1;
+    let birdColor;
+
+    for (let vertex = 0; vertex < colors.count; vertex += 1) {
+      const bird = Math.floor(vertex / 9);
+      if (gradient || bird !== previousBird) {
+        birdColor = effect.getNewCol(bird / birdCount);
+        previousBird = bird;
+      }
+      colors.setXYZ(vertex, birdColor.r, birdColor.g, birdColor.b);
+    }
+
+    colors.needsUpdate = true;
+    return;
+  }
+
+  const birds = effect.birds || [];
+  birds.forEach((bird, index) => {
+    const colors = bird.geometry?.getAttribute("color");
+    if (!colors) return;
+    const color = gradient ? null : effect.getNewCol(index / birds.length);
+
+    for (let vertex = 0; vertex < colors.count; vertex += 1) {
+      const vertexColor = color || effect.getNewCol(vertex / colors.count);
+      colors.setXYZ(vertex, vertexColor.r, vertexColor.g, vertexColor.b);
+    }
+    colors.needsUpdate = true;
+  });
+}
 
 function supportsBirds() {
   const canvas = document.createElement("canvas");
@@ -83,12 +123,11 @@ export default function VantaBirdsBackground() {
         minWidth: 200,
         scale: 1,
         scaleMobile: 1,
-        colorMode: "varianceGradient",
         quantity: 4,
         birdSize: 0.75,
         wingSpan: 14,
         speedLimit: 3,
-        separation: 35,
+        separation: 48,
         alignment: 25,
         cohesion: 1,
       });
@@ -99,21 +138,13 @@ export default function VantaBirdsBackground() {
         destroyEffect();
         return;
       }
-      const centerDeclaration = "vec3 central = vec3( 0., 0., 0. );";
       const centerAttraction = "velocity -= normalize( dir ) * delta * 5.;";
-      if (
-        !velocityMaterial.fragmentShader.includes(centerDeclaration) ||
-        !velocityMaterial.fragmentShader.includes(centerAttraction)
-      ) {
-        throw new Error("The Vanta Birds flock shader could not be positioned.");
+      if (!velocityMaterial.fragmentShader.includes(centerAttraction)) {
+        throw new Error("The Vanta Birds flock shader could not be adjusted.");
       }
 
       velocityMaterial.fragmentShader = velocityMaterial.fragmentShader
-        .replace(
-          centerDeclaration,
-          "vec3 central = vec3( 280. + sin(time * 0.00015) * 80., 260., 0. );",
-        )
-        .replace(centerAttraction, "velocity -= normalize( dir ) * delta * 20.;");
+        .replace(centerAttraction, "velocity -= normalize( dir ) * delta * 2.5;");
       velocityMaterial.needsUpdate = true;
       effect.camera.position.y = -40;
 
@@ -131,6 +162,7 @@ export default function VantaBirdsBackground() {
 
     const themeObserver = new MutationObserver(() => {
       effect?.setOptions(getThemeOptions());
+      if (effect) updateBirdColors(effect);
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,

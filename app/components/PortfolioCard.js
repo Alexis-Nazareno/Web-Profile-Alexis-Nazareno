@@ -3,7 +3,13 @@
 import PortfolioImage from "./PortfolioImage";
 import RichTextContent from "./RichTextContent";
 
-export default function PortfolioCard({ item, kind = "project", showcase = false }) {
+export default function PortfolioCard({
+  item,
+  kind = "project",
+  showcase = false,
+  centerTitle = false,
+  centerMetadata = false,
+}) {
   const images = item.images || [];
   const isProject = kind === "project";
 
@@ -72,13 +78,64 @@ export default function PortfolioCard({ item, kind = "project", showcase = false
 
       <div className="p-6 sm:p-7">
         {(!showcase || item.date || item.organization) && (
-          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6b7b7f] dark:text-white/50">
-            {item.date && <span>{item.date}</span>}
-            {item.date && item.organization && <span aria-hidden="true">/</span>}
-            {item.organization && <span>{item.organization}</span>}
-          </div>
+          centerMetadata ? (
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+              {item.date && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c9e6da] bg-white/80 px-3 py-1.5 text-[11px] font-medium text-[#527068] shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-white/65">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    className="h-3.5 w-3.5 text-[#168e78] dark:text-[#5be0bf]"
+                  >
+                    <rect
+                      x="3.5"
+                      y="5"
+                      width="13"
+                      height="12"
+                      rx="2"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                    />
+                    <path
+                      d="M6.5 3.5v3M13.5 3.5v3M4 8.5h12"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeWidth="1.4"
+                    />
+                  </svg>
+                  {item.date}
+                </span>
+              )}
+              {item.organization && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c9e6da] bg-[#eaf7f1] px-3 py-1.5 text-[11px] font-medium text-[#168e78] dark:border-[#2d705f] dark:bg-[#123a31] dark:text-[#83ddc7]">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    className="h-3.5 w-3.5"
+                  >
+                    <path
+                      d="M3.5 16.5h13M5 16.5V6.25L10 3.5l5 2.75V16.5M7.5 8h.01M10 8h.01M12.5 8h.01M7.5 11h.01M10 11h.01M12.5 11h.01"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="1.4"
+                    />
+                  </svg>
+                  {item.organization}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6b7b7f] dark:text-white/50">
+              {item.date && <span>{item.date}</span>}
+              {item.date && item.organization && <span aria-hidden="true">/</span>}
+              {item.organization && <span>{item.organization}</span>}
+            </div>
+          )
         )}
-        <h2 className="text-xl font-semibold tracking-tight text-[#122126] transition group-hover:text-[#168e78] dark:text-white dark:group-hover:text-[#5be0bf]">
+        <h2 className={`text-xl font-semibold tracking-tight text-[#122126] transition group-hover:text-[#168e78] ${centerTitle ? "text-center" : ""} dark:text-white dark:group-hover:text-[#5be0bf]`}>
           {item.title}
         </h2>
         {item.description && (
