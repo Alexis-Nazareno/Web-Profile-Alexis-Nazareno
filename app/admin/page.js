@@ -77,6 +77,8 @@ const tabs = [
   ["feedback", "Feedback"],
 ];
 
+const ADMIN_TAB_QUERY_KEY = "tab";
+
 const sectionOptions = tabs.map(([value, label]) => ({ value, label }));
 
 const itemLabels = {
@@ -192,6 +194,12 @@ export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [sections, setSections] = useState(defaultSections);
+  const [adminDataLoading, setAdminDataLoading] = useState({
+    sections: true,
+    projects: true,
+    experience: true,
+    achievements: true,
+  });
   const [items, setItems] = useState({
     experience: [],
     projects: [],
@@ -246,10 +254,30 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get(
+      ADMIN_TAB_QUERY_KEY,
+    );
+    if (tabs.some(([id]) => id === requestedTab)) {
+      setActiveTab(requestedTab);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!user || !db) return;
 
+    setAdminDataLoading({
+      sections: true,
+      projects: true,
+      experience: true,
+      achievements: true,
+    });
+    setWorkContentLoading({ memories: true, lessons: true });
+    setWorkContentErrors({});
+    setHighlightsLoading(true);
+    setHighlightsError("");
     setFeedbackLoading(true);
     setContactMessagesLoading(true);
+    setContactMessagesError("");
     const unsubscribeSections = onSnapshot(
       collection(db, "draftContent"),
       (snapshot) => {
@@ -276,9 +304,11 @@ export default function AdminPage() {
           }
         });
         setSections(nextSections);
+        setAdminDataLoading((current) => ({ ...current, sections: false }));
       },
       (snapshotError) => {
         console.error("Could not load content drafts:", snapshotError);
+        setAdminDataLoading((current) => ({ ...current, sections: false }));
         setError(snapshotError.message);
       },
     );
@@ -313,9 +343,11 @@ export default function AdminPage() {
             ),
           };
         });
+        setAdminDataLoading((current) => ({ ...current, projects: false }));
       },
       (snapshotError) => {
         console.error("Could not load project drafts:", snapshotError);
+        setAdminDataLoading((current) => ({ ...current, projects: false }));
         setError(snapshotError.message);
       },
     );
@@ -355,9 +387,11 @@ export default function AdminPage() {
               })
             .sort((left, right) => (left.order || 0) - (right.order || 0)),
         }));
+        setAdminDataLoading((current) => ({ ...current, experience: false }));
       },
       (snapshotError) => {
         console.error("Could not load experience drafts:", snapshotError);
+        setAdminDataLoading((current) => ({ ...current, experience: false }));
         setError(snapshotError.message);
       },
     );
@@ -399,9 +433,11 @@ export default function AdminPage() {
             ),
           };
         });
+        setAdminDataLoading((current) => ({ ...current, achievements: false }));
       },
       (snapshotError) => {
         console.error("Could not load achievement drafts:", snapshotError);
+        setAdminDataLoading((current) => ({ ...current, achievements: false }));
         setError(snapshotError.message);
       },
     );
@@ -1342,7 +1378,7 @@ export default function AdminPage() {
   }
 
   if (!authReady) {
-    return <p className="py-12 text-center">Checking admin session...</p>;
+    return <AdminSessionSkeleton />;
   }
 
   if (!user) {
@@ -1394,6 +1430,13 @@ export default function AdminPage() {
 
   const section = activeTab;
   const sectionData = sections[section];
+  const sectionLoading = sectionData
+    ? adminDataLoading.sections
+    : section === "memories" || section === "lessons"
+      ? workContentLoading[section]
+      : section === "workAchievements"
+        ? adminDataLoading.achievements
+        : adminDataLoading[section] || false;
   const notifications = getAdminNotifications({
     sections,
     items,
@@ -1417,6 +1460,9 @@ export default function AdminPage() {
     .toUpperCase();
   const selectAdminSection = (nextSection) => {
     setActiveTab(nextSection);
+    const url = new URL(window.location.href);
+    url.searchParams.set(ADMIN_TAB_QUERY_KEY, nextSection);
+    window.history.replaceState(window.history.state, "", url);
     setError("");
     setMessage("");
   };
@@ -1610,6 +1656,8 @@ export default function AdminPage() {
           onUnpublish={unpublishFeedback}
           onDelete={deleteFeedback}
         />
+      ) : sectionData && sectionLoading ? (
+        <AdminEditorSkeleton section={section} />
       ) : sectionData ? (
         <div className="space-y-6">
           <div>
@@ -1915,9 +1963,8 @@ export default function AdminPage() {
       ) : (section === "memories" || section === "lessons") &&
         workContentErrors[section] ? (
         <AdminNotice tone="error">{workContentErrors[section]}</AdminNotice>
-      ) : (section === "memories" || section === "lessons") &&
-        workContentLoading[section] ? (
-        <p>Loading {section}...</p>
+      ) : sectionLoading ? (
+        <AdminContentSkeleton section={section} />
       ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2043,6 +2090,301 @@ export default function AdminPage() {
       )}
       </div>
     </section>
+  );
+}
+
+function AdminSkeletonBlock({ className = "" }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-md bg-[#dce7e4] dark:bg-white/10 ${className}`}
+    />
+  );
+}
+
+function AdminSessionSkeleton() {
+  return (
+    <section
+      role="status"
+      aria-label="Loading admin workspace"
+      aria-busy="true"
+      className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12"
+    >
+      <span className="sr-only">Checking admin session...</span>
+      <div aria-hidden="true" className="animate-pulse space-y-8">
+        <div className="h-28 rounded-3xl border border-[#dce7e4] bg-white dark:border-white/10 dark:bg-[#102127]" />
+        <div className="h-14 rounded-2xl border border-[#dce7e4] bg-white dark:border-white/10 dark:bg-[#102127]" />
+        <div className="space-y-5">
+          <div className="h-8 w-64 rounded-md bg-[#dce7e4] dark:bg-white/10" />
+          <div className="h-72 rounded-2xl border border-[#dce7e4] bg-white dark:border-white/10 dark:bg-[#102127]" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AdminFieldSkeleton({ className = "", multiline = false }) {
+  return (
+    <div className={className}>
+      <AdminSkeletonBlock className="h-3 w-28" />
+      <AdminSkeletonBlock
+        className={`mt-2 w-full rounded-lg ${multiline ? "h-32" : "h-11"}`}
+      />
+    </div>
+  );
+}
+
+function AdminMediaFieldSkeleton({ document = false }) {
+  return (
+    <div className="min-w-0">
+      <AdminSkeletonBlock className="mb-2 h-3 w-28" />
+      <div className="flex min-h-[5.5rem] min-w-0 flex-wrap items-center gap-3 rounded-xl border border-[#dce7e4] bg-[#f7fbfa] p-3 dark:border-white/10 dark:bg-[#0b1c22]/70 sm:flex-nowrap">
+        {document ? (
+          <AdminSkeletonBlock className="h-12 w-12 shrink-0 rounded-lg" />
+        ) : (
+          <AdminSkeletonBlock className="h-16 w-16 shrink-0 rounded-lg" />
+        )}
+        <div className="min-w-0 flex-1">
+          <AdminSkeletonBlock className="h-3 w-24" />
+          <AdminSkeletonBlock className="mt-2 h-3 w-4/5" />
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <AdminSkeletonBlock className="h-10 w-16 rounded-lg" />
+          <AdminSkeletonBlock className="h-10 w-16 rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminEditorSkeleton({ section }) {
+  return (
+    <div
+      role="status"
+      aria-label={`Loading ${section} editor`}
+      aria-busy="true"
+      className="space-y-6"
+    >
+      <span className="sr-only">Loading {section} editor...</span>
+      <div aria-hidden="true">
+        <AdminSkeletonBlock className="h-8 w-56" />
+        <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-[#dce7e4] bg-white/70 p-5 shadow-sm dark:border-white/10 dark:bg-[#102127]/70 sm:grid-cols-2">
+          <div className="flex justify-end sm:col-span-2">
+            <AdminSkeletonBlock className="h-7 w-24 rounded-full" />
+          </div>
+
+          {section === "home" ? (
+            <>
+              <AdminFieldSkeleton />
+              <AdminFieldSkeleton />
+              <AdminMediaFieldSkeleton />
+              <AdminMediaFieldSkeleton document />
+            </>
+          ) : section === "about" ? (
+            <>
+              <AdminFieldSkeleton className="sm:col-span-2" multiline />
+              <AdminFieldSkeleton />
+              <AdminFieldSkeleton />
+              <AdminFieldSkeleton />
+              <div className="rounded-xl border border-[#dce7e4] p-4 dark:border-white/10 sm:col-span-2">
+                <div className="flex items-center justify-between gap-4">
+                  <AdminSkeletonBlock className="h-5 w-36" />
+                  <AdminSkeletonBlock className="h-9 w-28 rounded-lg" />
+                </div>
+                {[0, 1].map((item) => (
+                  <div
+                    key={item}
+                    className="mt-4 grid gap-3 rounded-lg bg-[#f5f9f7] p-3 dark:bg-white/5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+                  >
+                    <AdminFieldSkeleton />
+                    <AdminFieldSkeleton />
+                    <AdminSkeletonBlock className="h-10 w-16 self-end rounded-lg" />
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl border border-[#dce7e4] p-4 dark:border-white/10 sm:col-span-2">
+                <div className="flex items-center justify-between gap-4">
+                  <AdminSkeletonBlock className="h-5 w-28" />
+                  <AdminSkeletonBlock className="h-9 w-28 rounded-lg" />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="rounded-xl border border-[#dce7e4] p-2 dark:border-white/10"
+                    >
+                      <AdminSkeletonBlock className="h-28 w-full rounded-lg" />
+                      <AdminSkeletonBlock className="mt-2 h-3 w-4/5" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <AdminFieldSkeleton className="sm:col-span-2" />
+            </>
+          ) : (
+            <>
+              <AdminFieldSkeleton />
+              <div className="sm:col-span-2">
+                <AdminSkeletonBlock className="h-4 w-full max-w-2xl" />
+                <AdminSkeletonBlock className="mt-2 h-4 w-4/5 max-w-xl" />
+              </div>
+              <AdminFieldSkeleton />
+              <AdminFieldSkeleton />
+              <div className="rounded-2xl border border-[#dce7e4] p-4 dark:border-white/10 sm:col-span-2 sm:p-5">
+                <AdminSkeletonBlock className="h-5 w-36" />
+                <AdminSkeletonBlock className="mt-3 h-4 w-full max-w-xl" />
+                <div className="mt-5 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+                  {Array.from({ length: 20 }, (_, item) => (
+                    <AdminFieldSkeleton key={item} />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="mt-5 flex w-full flex-wrap justify-center gap-3">
+          {[0, 1, 2, 3].map((item) => (
+            <AdminSkeletonBlock key={item} className="h-11 w-40 rounded-xl" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminBulkImportSkeleton() {
+  return (
+    <div className="rounded-2xl border border-dashed border-[#9bcdbd] bg-[#f2faf7] p-5 dark:border-[#2d705f] dark:bg-[#102a26]">
+      <AdminSkeletonBlock className="h-5 w-40" />
+      <AdminSkeletonBlock className="mt-3 h-4 w-full max-w-3xl" />
+      <AdminSkeletonBlock className="mt-2 h-4 w-4/5 max-w-2xl" />
+      <AdminSkeletonBlock className="mt-4 h-10 w-36 rounded-lg" />
+      <AdminSkeletonBlock className="mt-4 h-10 w-32 rounded-lg" />
+      <AdminSkeletonBlock className="mt-4 h-36 w-full rounded-lg" />
+      <AdminSkeletonBlock className="mt-3 h-3 w-4/5 max-w-2xl" />
+      <AdminSkeletonBlock className="mt-4 h-10 w-36 rounded-lg" />
+    </div>
+  );
+}
+
+function AdminDraftCardSkeleton({ section }) {
+  const isExperience = section === "experience";
+  const isLesson = section === "lessons";
+
+  return (
+    <div className="flex min-h-56 snap-start flex-col justify-between rounded-xl border border-[#dce7e4] bg-white/80 p-3 shadow-sm dark:border-white/10 dark:bg-[#102127]/80">
+      <div>
+        <AdminSkeletonBlock className="mb-3 h-24 w-full rounded-lg" />
+        <AdminSkeletonBlock className="h-5 w-24 rounded-full" />
+        <AdminSkeletonBlock className="mt-3 h-4 w-4/5" />
+        <AdminSkeletonBlock className="mt-2 h-3 w-2/3" />
+        {isExperience && (
+          <AdminSkeletonBlock className="mt-2 h-3 w-1/2" />
+        )}
+        {isLesson && (
+          <AdminSkeletonBlock className="mt-2 h-3 w-3/5" />
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <AdminSkeletonBlock className="h-8 w-16 rounded-lg" />
+        <AdminSkeletonBlock className="h-8 w-20 rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
+function AdminMemoryEditorSkeleton() {
+  return (
+    <div className="space-y-5 rounded-2xl border border-[#dce7e4] bg-white/70 p-5 shadow-sm dark:border-white/10 dark:bg-[#102127]/70 sm:p-6">
+      <div className="flex items-center justify-between gap-4 border-b border-[#e3ece8] pb-4 dark:border-white/10">
+        <div className="min-w-0 flex-1">
+          <AdminSkeletonBlock className="h-3 w-28" />
+          <AdminSkeletonBlock className="mt-2 h-6 w-2/3" />
+        </div>
+        <AdminSkeletonBlock className="h-7 w-24 rounded-full" />
+      </div>
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.8fr)]">
+        <div className="space-y-4">
+          <AdminFieldSkeleton />
+          <div>
+            <AdminSkeletonBlock className="h-3 w-24" />
+            <AdminSkeletonBlock className="mt-2 h-48 w-full rounded-xl" />
+          </div>
+        </div>
+        <div className="space-y-4 rounded-2xl border border-[#dce7e4] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/70">
+          <AdminSkeletonBlock className="h-5 w-32" />
+          <AdminSkeletonBlock className="h-4 w-3/4" />
+          <AdminFieldSkeleton />
+          <AdminFieldSkeleton />
+          <AdminSkeletonBlock className="h-12 w-full rounded-xl" />
+        </div>
+      </div>
+      <div className="rounded-xl border border-[#dce7e4] p-4 dark:border-white/10">
+        <div className="flex items-center justify-between gap-4">
+          <AdminSkeletonBlock className="h-5 w-28" />
+          <AdminSkeletonBlock className="h-9 w-28 rounded-lg" />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((item) => (
+            <AdminSkeletonBlock
+              key={item}
+              className="aspect-[4/3] rounded-lg"
+            />
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-[#dce7e4] pt-4 dark:border-white/10">
+        {[0, 1, 2, 3].map((item) => (
+          <AdminSkeletonBlock key={item} className="h-10 w-28 rounded-lg" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AdminContentSkeleton({ section }) {
+  const hasBulkImport = ["experience", "projects", "achievements", "lessons"].includes(section);
+
+  return (
+    <div
+      role="status"
+      aria-label={`Loading ${section} drafts`}
+      aria-busy="true"
+      className="space-y-6"
+    >
+      <span className="sr-only">Loading {section} drafts...</span>
+      <div aria-hidden="true">
+        <div className="flex items-center justify-between gap-4">
+          <AdminSkeletonBlock className="h-8 w-64 max-w-[65%]" />
+          <AdminSkeletonBlock className="h-10 w-32 rounded-lg" />
+        </div>
+        {hasBulkImport ? (
+          <>
+            <div className="mt-6">
+              <AdminBulkImportSkeleton />
+            </div>
+            <div className="mt-6 grid auto-cols-[80%] grid-flow-col gap-3 overflow-hidden pb-2 sm:auto-cols-[48%] lg:auto-cols-[31%] xl:auto-cols-[18.5%]">
+              {[0, 1, 2, 3, 4].map((item) => (
+                <AdminDraftCardSkeleton key={item} section={section} />
+              ))}
+            </div>
+          </>
+        ) : section === "memories" ? (
+          <div className="mt-6 space-y-5">
+            {[0, 1].map((item) => (
+              <AdminMemoryEditorSkeleton key={item} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 grid auto-cols-[80%] grid-flow-col gap-3 overflow-hidden pb-2 sm:auto-cols-[48%] lg:auto-cols-[31%] xl:auto-cols-[18.5%]">
+            {[0, 1, 2, 3, 4].map((item) => (
+              <AdminDraftCardSkeleton key={item} section={section} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -2198,9 +2540,33 @@ function HighlightsManager({
       {error ? (
         <AdminNotice tone="error">{error}</AdminNotice>
       ) : loading ? (
-        <p className="text-sm text-[#65777a] dark:text-white/60">
-          Loading holidays and events...
-        </p>
+        <div
+          role="status"
+          aria-label="Loading holidays and events"
+          aria-busy="true"
+          className="grid auto-cols-[80%] grid-flow-col gap-3 overflow-hidden pb-2 sm:auto-cols-[48%] lg:auto-cols-[31%] xl:auto-cols-[18.5%]"
+        >
+          <span className="sr-only">Loading holidays and events...</span>
+          {[0, 1, 2, 3, 4].map((item) => (
+            <div
+              key={item}
+              aria-hidden="true"
+              className="min-h-64 rounded-xl border border-[#dce7e4] bg-white/80 p-3 shadow-sm dark:border-white/10 dark:bg-[#102127]/80"
+            >
+              <AdminSkeletonBlock className="mb-3 h-24 w-full rounded-lg" />
+              <div className="flex flex-wrap gap-1.5">
+                <AdminSkeletonBlock className="h-5 w-16 rounded-full" />
+                <AdminSkeletonBlock className="h-5 w-20 rounded-full" />
+              </div>
+              <AdminSkeletonBlock className="mt-3 h-4 w-4/5" />
+              <AdminSkeletonBlock className="mt-2 h-3 w-full" />
+              <div className="mt-5 flex gap-2">
+                <AdminSkeletonBlock className="h-8 w-16 rounded-lg" />
+                <AdminSkeletonBlock className="h-8 w-20 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-[#cbd9d5] bg-white/70 px-4 py-6 text-center text-sm text-[#65777a] dark:border-white/15 dark:bg-white/[0.03] dark:text-white/55">
           No holidays or events yet. Add one to get started.
@@ -2665,12 +3031,59 @@ function ContactInbox({
       {error ? (
         <AdminNotice tone="error">{error}</AdminNotice>
       ) : loading ? (
-        <div aria-label="Loading contact requests" className="grid gap-3">
+        <div
+          role="status"
+          aria-label="Loading contact requests"
+          aria-busy="true"
+          className="space-y-3"
+        >
+          <span className="sr-only">Loading contact requests...</span>
           {[0, 1].map((item) => (
             <div
               key={item}
-              className="h-36 animate-pulse rounded-2xl border border-[#dce7e4] bg-white/70 dark:border-white/10 dark:bg-white/5"
-            />
+              aria-hidden="true"
+              className="rounded-2xl border border-[#dce7e4] bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-[#102127]/80 sm:p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <AdminSkeletonBlock className="h-6 w-36 rounded-full" />
+                  <AdminSkeletonBlock className="mt-4 h-3 w-24" />
+                  <AdminSkeletonBlock className="mt-2 h-5 w-3/4" />
+                </div>
+                <AdminSkeletonBlock className="h-6 w-20 rounded-full" />
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {[0, 1].map((detail) => (
+                  <div
+                    key={detail}
+                    className="rounded-xl border border-[#e5eeea] bg-[#f7fbfa] p-4 dark:border-white/10 dark:bg-[#0b1c22]/60"
+                  >
+                    <AdminSkeletonBlock className="h-3 w-32" />
+                    <AdminSkeletonBlock className="mt-3 h-4 w-full" />
+                    <AdminSkeletonBlock className="mt-2 h-4 w-5/6" />
+                    <AdminSkeletonBlock className="mt-2 h-4 w-4/5" />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {[0, 1].map((detail) => (
+                  <div
+                    key={detail}
+                    className="rounded-xl border border-[#e5eeea] bg-[#f7fbfa] px-4 py-3 dark:border-white/10 dark:bg-[#0b1c22]/60"
+                  >
+                    <AdminSkeletonBlock className="h-3 w-20" />
+                    <AdminSkeletonBlock className="mt-2 h-4 w-3/4" />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e5eeea] pt-4 dark:border-white/10">
+                <AdminSkeletonBlock className="h-3 w-36" />
+                <div className="flex gap-2">
+                  <AdminSkeletonBlock className="h-9 w-28 rounded-lg" />
+                  <AdminSkeletonBlock className="h-9 w-20 rounded-lg" />
+                </div>
+              </div>
+            </div>
           ))}
         </div>
       ) : visibleItems.length === 0 ? (
@@ -2860,14 +3273,34 @@ function FeedbackManager({
 
       {loading ? (
         <div
+          role="status"
           aria-label="Loading feedback submissions"
-          className="grid gap-4"
+          aria-busy="true"
+          className="space-y-4"
         >
+          <span className="sr-only">Loading feedback submissions...</span>
           {[0, 1].map((item) => (
             <div
               key={item}
-              className="h-36 animate-pulse rounded-2xl border border-[#dce7e4] bg-white/70 dark:border-white/10 dark:bg-white/5"
-            />
+              aria-hidden="true"
+              className="rounded-2xl border border-[#dce7e4] bg-white/70 p-5 shadow-sm dark:border-white/10 dark:bg-[#102127]/70"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <AdminSkeletonBlock className="h-5 w-36" />
+                  <AdminSkeletonBlock className="mt-2 h-3 w-24" />
+                </div>
+                <AdminSkeletonBlock className="h-6 w-28 rounded-full" />
+              </div>
+              <AdminSkeletonBlock className="mt-5 h-4 w-full" />
+              <AdminSkeletonBlock className="mt-2 h-4 w-5/6" />
+              <AdminSkeletonBlock className="mt-2 h-4 w-4/5" />
+              <AdminSkeletonBlock className="mt-4 h-3 w-36" />
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-[#e5eeea] pt-4 dark:border-white/10">
+                <AdminSkeletonBlock className="h-9 w-28 rounded-lg" />
+                <AdminSkeletonBlock className="h-9 w-20 rounded-lg" />
+              </div>
+            </div>
           ))}
         </div>
       ) : visibleItems.length === 0 ? (
