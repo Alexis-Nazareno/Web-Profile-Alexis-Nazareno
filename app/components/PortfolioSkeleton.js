@@ -116,6 +116,7 @@ export function NavbarSkeleton() {
         <div className="flex items-center gap-2 lg:hidden">
           <SkeletonBlock className="h-10 w-10 rounded-full border border-white/10 bg-white/5 dark:bg-white/5" />
           <SkeletonBlock className="h-11 w-11 rounded-full border border-white/10 bg-white/5 dark:bg-white/5" />
+          <SkeletonBlock className="h-11 w-11 rounded-full border border-white/10 bg-white/5 dark:bg-white/5" />
         </div>
       </nav>
     </header>

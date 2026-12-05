@@ -19,7 +19,10 @@ import {
   defaultProjects,
 } from "../../lib/portfolio";
 
+const defaultBranding = { icon: null };
+
 const portfolioSources = [
+  "branding",
   "home",
   "about",
   "contact",
@@ -30,6 +33,7 @@ const portfolioSources = [
 ];
 
 const PortfolioContext = createContext({
+  branding: defaultBranding,
   home: defaultHome,
   about: defaultAbout,
   contact: defaultContact,
@@ -43,6 +47,7 @@ const PortfolioContext = createContext({
 });
 
 export function PortfolioProvider({ children }) {
+  const [branding, setBranding] = useState(defaultBranding);
   const [home, setHome] = useState(defaultHome);
   const [about, setAbout] = useState(defaultAbout);
   const [contact, setContact] = useState(defaultContact);
@@ -86,6 +91,21 @@ export function PortfolioProvider({ children }) {
       });
     };
 
+    const unsubscribeBranding = onSnapshot(
+      doc(db, "publicContent", "branding"),
+      (snapshot) => {
+        const icon = snapshot.exists() ? snapshot.data().icon : null;
+        setBranding({
+          icon:
+            icon && typeof icon.url === "string" && icon.url.trim()
+              ? icon
+              : null,
+        });
+        clearError("branding");
+        markSourceSettled("branding");
+      },
+      reportError("branding"),
+    );
     const unsubscribeHome = onSnapshot(
       doc(db, "publicContent", "home"),
       (snapshot) => {
@@ -168,6 +188,7 @@ export function PortfolioProvider({ children }) {
     );
 
     return () => {
+      unsubscribeBranding();
       unsubscribeHome();
       unsubscribeAbout();
       unsubscribeContact();
@@ -178,9 +199,30 @@ export function PortfolioProvider({ children }) {
     };
   }, []);
 
+  const faviconUrl = branding.icon?.url || "/icon.png";
+  const faviconType = branding.icon?.contentType || "image/png";
+
+  useEffect(() => {
+    const iconLinks = Array.from(
+      document.querySelectorAll('link[rel~="icon"]'),
+    );
+    if (!iconLinks.length) {
+      const iconLink = document.createElement("link");
+      iconLink.rel = "icon";
+      document.head.appendChild(iconLink);
+      iconLinks.push(iconLink);
+    }
+
+    iconLinks.forEach((iconLink) => {
+      iconLink.href = faviconUrl;
+      iconLink.type = faviconType;
+    });
+  }, [faviconUrl, faviconType]);
+
   return (
     <PortfolioContext.Provider
       value={{
+        branding,
         home,
         about,
         contact,

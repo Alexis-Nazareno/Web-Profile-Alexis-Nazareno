@@ -8,7 +8,10 @@ import CollectionPagination from "../components/CollectionPagination";
 import PortfolioImage from "../components/PortfolioImage";
 import RichTextContent from "../components/RichTextContent";
 import { AchievementsSkeleton } from "../components/PortfolioSkeleton";
+import ScrollToHash from "../components/ScrollToHash";
+import useSearchItemPage from "../components/useSearchItemPage";
 import { sortTrainingByDate } from "../../lib/trainingDates.mjs";
+import { searchAnchorId } from "../../lib/siteSearch.mjs";
 
 const TRAINING_PER_PAGE = 6;
 
@@ -45,7 +48,10 @@ function TrainingCard({ item }) {
   }
 
   return (
-    <article className={`training-flip-card min-w-0 ${flipped ? "is-flipped" : ""}`}>
+    <article
+      id={searchAnchorId("Training & Certificate", item.id)}
+      className={`scroll-mt-24 training-flip-card min-w-0 ${flipped ? "is-flipped" : ""}`}
+    >
       <div className="training-flip-inner">
         <div aria-hidden={flipped} inert={flipped} className="training-flip-front group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition-[border-color,box-shadow] duration-300 hover:border-[#65c9a9] hover:shadow-[0_18px_40px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-[#4bc9a4] via-[#a5e5ce] to-transparent opacity-70" />
@@ -128,6 +134,7 @@ export default function AchievementsPage() {
   const { achievements, loading } = usePortfolio();
   const filter = useOrganizationFilter(sortTrainingByDate(achievements));
   const [page, setPage] = useState(1);
+  useSearchItemPage(filter.visibleEntries, TRAINING_PER_PAGE, setPage);
   const pageCount = Math.max(
     1,
     Math.ceil(filter.visibleEntries.length / TRAINING_PER_PAGE),
@@ -179,6 +186,7 @@ export default function AchievementsPage() {
           No published training or certificates yet.
         </p>
       )}
+      <ScrollToHash key={currentPage} />
     </div>
   );
 }

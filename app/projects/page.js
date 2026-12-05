@@ -4,6 +4,7 @@ import { usePortfolio } from "../components/PortfolioProvider";
 import PortfolioCard from "../components/PortfolioCard";
 import SectionHeading from "../components/SectionHeading";
 import { ProjectsSkeleton } from "../components/PortfolioSkeleton";
+import ScrollToHash from "../components/ScrollToHash";
 
 export default function ProjectsPage() {
   const { projects, loading } = usePortfolio();
@@ -27,6 +28,7 @@ export default function ProjectsPage() {
           Wala pang naka-publish na projects.
         </p>
       )}
+      <ScrollToHash />
     </div>
   );
 }

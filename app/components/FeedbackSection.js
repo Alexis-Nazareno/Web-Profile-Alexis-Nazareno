@@ -16,6 +16,9 @@ import {
   signInAnonymously,
 } from "firebase/auth";
 import { auth, db, isFirebaseConfigured } from "../../lib/firebase";
+import usePublishedFeedback from "./usePublishedFeedback";
+import ScrollToHash from "./ScrollToHash";
+import { searchAnchorId } from "../../lib/siteSearch.mjs";
 
 const fieldClassName =
   "mt-1.5 w-full rounded-xl border border-[#cbd9d5] bg-white px-3.5 py-3 text-sm text-[#122126] outline-none transition placeholder:text-[#94a19f] focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/15 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:placeholder:text-white/35 dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/15";
@@ -208,7 +211,7 @@ function FeedbackCard({ item, userId }) {
   };
 
   return (
-    <figure className="flex h-full flex-col rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] p-5 shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-[#65c9a9] hover:shadow-[0_18px_40px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 dark:hover:shadow-[0_18px_40px_rgba(0,0,0,0.25)]">
+    <figure id={searchAnchorId("Feedback", item.id)} className="scroll-mt-24 flex h-full flex-col rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] p-5 shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-[#65c9a9] hover:shadow-[0_18px_40px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 dark:hover:shadow-[0_18px_40px_rgba(0,0,0,0.25)]">
       <figcaption className="border-b border-[#e5eeea] pb-3 dark:border-white/10">
         <p className="text-sm font-semibold text-[#183037] dark:text-white">
           {item.name?.trim() || "Anonymous"}
@@ -318,11 +321,13 @@ function FeedbackCard({ item, userId }) {
 }
 
 export default function FeedbackSection() {
-  const [feedback, setFeedback] = useState([]);
+  const {
+    items: feedback,
+    loading: loadingFeedback,
+    error: loadError,
+  } = usePublishedFeedback();
   const [feedbackPage, setFeedbackPage] = useState(0);
   const [likeUserId, setLikeUserId] = useState(auth?.currentUser?.uid || "");
-  const [loadingFeedback, setLoadingFeedback] = useState(true);
-  const [loadError, setLoadError] = useState(null);
   const [form, setForm] = useState({ name: "", role: "", message: "" });
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -343,49 +348,25 @@ export default function FeedbackSection() {
   }, [feedback.length]);
 
   useEffect(() => {
+    const itemId = new URLSearchParams(window.location.search).get("item");
+    if (!itemId) return;
+
+    const itemIndex = feedback.findIndex(
+      (item) => String(item.id) === itemId,
+    );
+    if (itemIndex < 0) return;
+
+    const targetPage = Math.floor(itemIndex / FEEDBACK_PAGE_SIZE);
+    setFeedbackPage((currentPage) =>
+      currentPage === targetPage ? currentPage : targetPage,
+    );
+  }, [feedback]);
+
+  useEffect(() => {
     if (!auth) return undefined;
     return onAuthStateChanged(auth, (user) => {
       setLikeUserId(user?.uid || "");
     });
-  }, []);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured || !db) {
-      setLoadingFeedback(false);
-      setLoadError({
-        title: "Feedback is temporarily unavailable",
-        message: "The Firebase connection has not been configured.",
-      });
-      return undefined;
-    }
-
-    return onSnapshot(
-      query(collection(db, "publicFeedback"), orderBy("publishedAt", "desc")),
-      (snapshot) => {
-        setFeedback(
-          snapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
-        );
-        setLoadError(null);
-        setLoadingFeedback(false);
-      },
-      (snapshotError) => {
-        const permissionDenied = snapshotError.code === "permission-denied";
-        if (permissionDenied) {
-          console.warn(
-            "Firestore denied access to publicFeedback. Check that the latest firestore.rules are deployed to the configured Firebase project.",
-          );
-        } else {
-          console.error("Could not load published feedback:", snapshotError);
-        }
-        setLoadError({
-          title: "Published feedback couldn't be loaded",
-          message: permissionDenied
-            ? "The site owner needs to check the Firestore rules for the Firebase project connected to this site."
-            : "Please try again later.",
-        });
-        setLoadingFeedback(false);
-      },
-    );
   }, []);
 
   const updateForm = (field, value) => {
@@ -471,7 +452,7 @@ export default function FeedbackSection() {
   };
 
   return (
-    <section className="bg-[#edf4f1] py-20 dark:bg-[#0d1d23] md:py-28">
+    <section id="feedback" className="bg-[#edf4f1] py-20 dark:bg-[#0d1d23] md:py-28">
       <div className="mx-auto max-w-6xl px-5 md:px-8">
         <header className="max-w-3xl">
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#168e78] dark:text-[#5be0bf]">
@@ -552,6 +533,7 @@ export default function FeedbackSection() {
                   />
                 ))}
               </div>
+              <ScrollToHash key={currentFeedbackPage} />
               {feedbackPageCount > 1 && (
                 <nav
                   aria-label="Published feedback pages"

@@ -7,6 +7,7 @@ import PortfolioCard from "./components/PortfolioCard";
 import PortfolioImage from "./components/PortfolioImage";
 import PortfolioFileLink from "./components/PortfolioFileLink";
 import FeedbackSection from "./components/FeedbackSection";
+import ScrollToHash from "./components/ScrollToHash";
 import VantaBirdsBackground from "./components/VantaBirdsBackground";
 import { HomeSkeleton } from "./components/PortfolioSkeleton";
 import RichTextContent from "./components/RichTextContent";
@@ -581,6 +582,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      <ScrollToHash key={visibleHighlights.map((item) => item.id).join("-")} />
     </>
   );
 }

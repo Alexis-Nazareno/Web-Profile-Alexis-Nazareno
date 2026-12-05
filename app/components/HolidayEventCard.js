@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import PortfolioImage from "./PortfolioImage";
 import { formatManilaSchedule, getHighlightSchedule } from "../../lib/highlightSchedule.mjs";
+import { searchAnchorId } from "../../lib/siteSearch.mjs";
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short" });
 const dayFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", day: "numeric" });
@@ -84,12 +85,13 @@ export default function HolidayEventCard({ item, index }) {
 
   return (
     <article
+      id={searchAnchorId("Holiday & Event", item.id)}
       ref={cardRef}
       style={{
         animationDelay: `${Math.min(index * 100, 300)}ms`,
         ...(portraitPanelWidth ? { "--event-media-width": portraitPanelWidth } : {}),
       }}
-      className={`${visible ? "animate-highlight-card-enter" : ""} group relative grid min-w-0 overflow-hidden rounded-[1.75rem] border border-[#d5e6de] bg-[#fffdfa] shadow-[0_20px_55px_rgba(16,54,48,0.12)] dark:border-[#2d5a50] dark:bg-[#102b2b] ${isPortrait ? "lg:grid-cols-[minmax(0,min(40%,var(--event-media-width)))_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"}`}
+      className={`scroll-mt-24 ${visible ? "animate-highlight-card-enter" : ""} group relative grid min-w-0 overflow-hidden rounded-[1.75rem] border border-[#d5e6de] bg-[#fffdfa] shadow-[0_20px_55px_rgba(16,54,48,0.12)] dark:border-[#2d5a50] dark:bg-[#102b2b] ${isPortrait ? "lg:grid-cols-[minmax(0,min(40%,var(--event-media-width)))_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"}`}
     >
       <div
         className={`relative flex w-full flex-col justify-self-center overflow-hidden bg-[#123e38] p-5 sm:p-7 lg:p-8 ${isPortrait ? "rounded-2xl lg:rounded-none" : ""}`}

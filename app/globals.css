@@ -5,6 +5,345 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes site-search-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes site-search-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.site-search-dialog[open]::backdrop {
+  animation: site-search-backdrop-enter 180ms ease-out both;
+}
+
+.site-search-panel {
+  animation: site-search-panel-enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.site-search-field .site-search-icon {
+  transition: color 180ms ease;
+}
+
+@keyframes site-search-icon-orbit {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12.5% {
+    translate: 0 -5px;
+  }
+  25% {
+    translate: 3.5px -3.5px;
+  }
+  37.5% {
+    translate: 5px 0;
+  }
+  50% {
+    translate: 3.5px 3.5px;
+  }
+  62.5% {
+    translate: 0 5px;
+  }
+  75% {
+    translate: -3.5px 3.5px;
+  }
+  87.5% {
+    translate: -5px 0;
+  }
+}
+
+.site-search-icon-searching {
+  animation: site-search-icon-orbit 620ms linear;
+}
+
+.site-search-field:focus-within .site-search-icon {
+  color: #22a98a;
+}
+
+.dark .site-search-field:focus-within .site-search-icon {
+  color: #83e8cc;
+}
+
+.site-search-input {
+  border-color: transparent;
+  background-image:
+    linear-gradient(#ffffff, #ffffff),
+    linear-gradient(115deg, #cbd9d5, #cbd9d5);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size:
+    100% 100%,
+    100% 100%;
+}
+
+.dark .site-search-input {
+  background-image:
+    linear-gradient(#091b20, #091b20),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.15));
+}
+
+@keyframes site-search-border-flow {
+  from {
+    background-position:
+      0 0,
+      0% 50%;
+  }
+  to {
+    background-position:
+      0 0,
+      100% 50%;
+  }
+}
+
+.site-search-input:focus,
+.site-search-input:focus-visible {
+  border-color: transparent;
+  background-image:
+    linear-gradient(#ffffff, #ffffff),
+    linear-gradient(115deg, #168e78, #4ed8b6, #c6f5e8, #168e78);
+  background-size:
+    100% 100%,
+    300% 300%;
+  animation: site-search-border-flow 2.8s ease-in-out infinite;
+  outline: none;
+  box-shadow: none;
+}
+
+.dark .site-search-input:focus,
+.dark .site-search-input:focus-visible {
+  background-image:
+    linear-gradient(#091b20, #091b20),
+    linear-gradient(115deg, #4ed8b6, #168e78, #b5f2df, #4ed8b6);
+}
+
+.site-search-submit {
+  isolation: isolate;
+  background-image: linear-gradient(110deg, #0f766e, #168e78, #23aa8b);
+  background-position: 0 50%;
+  background-size: 180% 100%;
+  transition:
+    background-position 350ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.dark .site-search-submit {
+  background-image: linear-gradient(110deg, #35b997, #4ed8b6, #8ae8cf);
+}
+
+.site-search-submit::before {
+  position: absolute;
+  top: -50%;
+  bottom: -50%;
+  left: -45%;
+  z-index: 1;
+  width: 34%;
+  transform: skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.38),
+    transparent
+  );
+  content: "";
+  pointer-events: none;
+  transition: transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.site-search-submit:hover {
+  background-position: 100% 50%;
+}
+
+.site-search-submit:hover::before {
+  transform: translateX(430%) skewX(-18deg);
+}
+
+@keyframes site-search-empty-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes site-search-empty-ripple {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  35% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+@keyframes site-search-empty-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.site-search-empty-state::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(
+      ellipse at 50% 15%,
+      rgba(78, 216, 182, 0.16),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 12% 100%,
+      rgba(22, 142, 120, 0.08),
+      transparent 42%
+    );
+  content: "";
+  pointer-events: none;
+}
+
+.dark .site-search-empty-state::before {
+  background:
+    radial-gradient(
+      ellipse at 50% 15%,
+      rgba(78, 216, 182, 0.13),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 12% 100%,
+      rgba(22, 142, 120, 0.12),
+      transparent 42%
+    );
+}
+
+.site-search-empty-orb {
+  animation: site-search-empty-float 3.2s ease-in-out infinite;
+}
+
+.site-search-empty-orb::before,
+.site-search-empty-orb::after {
+  position: absolute;
+  inset: -7px;
+  border: 1px solid rgba(22, 142, 120, 0.32);
+  border-radius: inherit;
+  animation: site-search-empty-ripple 2.8s ease-out infinite;
+  content: "";
+  pointer-events: none;
+}
+
+.site-search-empty-orb::after {
+  animation-delay: 1.4s;
+}
+
+.site-search-empty-title,
+.site-search-empty-suggestions {
+  animation: site-search-empty-reveal 420ms cubic-bezier(0.2, 0.8, 0.2, 1)
+    both;
+}
+
+.site-search-empty-title {
+  animation-delay: 80ms;
+}
+
+.site-search-empty-suggestions {
+  animation-delay: 150ms;
+}
+
+@keyframes site-search-result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.site-search-result {
+  animation: site-search-result-enter 300ms cubic-bezier(0.2, 0.8, 0.2, 1)
+    both;
+}
+
+.site-search-result:nth-child(2) {
+  animation-delay: 35ms;
+}
+
+.site-search-result:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.site-search-result:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+.site-search-result:nth-child(5) {
+  animation-delay: 140ms;
+}
+
+.site-search-result:nth-child(6) {
+  animation-delay: 175ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-search-dialog[open]::backdrop,
+  .site-search-panel,
+  .site-search-input:focus,
+  .site-search-input:focus-visible,
+  .site-search-icon-searching,
+  .site-search-result,
+  .site-search-empty-orb,
+  .site-search-empty-orb::before,
+  .site-search-empty-orb::after,
+  .site-search-empty-title,
+  .site-search-empty-suggestions {
+    animation: none;
+  }
+
+  .site-search-field .site-search-icon,
+  .site-search-submit,
+  .site-search-submit::before,
+  .site-search-result-card,
+  .site-search-empty-suggestions button {
+    transition: none;
+  }
+
+  .site-search-submit:hover,
+  .site-search-submit:hover::before,
+  .site-search-result-card:hover,
+  .site-search-empty-suggestions button:hover {
+    transform: none;
+  }
+
+  .site-search-submit,
+  .site-search-submit:hover {
+    background-position: 0 50%;
+  }
+}
+
 @keyframes admin-dashboard-enter {
   from {
     opacity: 0;
@@ -36,11 +375,241 @@
 }
 
 .animate-admin-brand-mark-enter {
-  animation: admin-brand-mark-enter 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: admin-brand-mark-enter 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .animate-admin-brand-copy {
   animation: admin-dashboard-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes admin-day-overview-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-admin-day-overview {
+  animation: admin-day-overview-enter 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms both;
+}
+
+@keyframes admin-date-glow {
+  0%, 100% {
+    text-shadow: 0 0 0 rgba(33, 185, 149, 0);
+  }
+  50% {
+    text-shadow: 0 0 12px rgba(33, 185, 149, 0.3);
+  }
+}
+
+@keyframes admin-date-underline {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scaleX(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.admin-date-label {
+  animation: admin-date-glow 3.8s ease-in-out infinite;
+}
+
+.admin-date-label::after {
+  display: block;
+  width: 3.5rem;
+  height: 1px;
+  margin: 5px auto 0;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  content: "";
+  transform-origin: center;
+  animation: admin-date-underline 2.8s ease-in-out infinite;
+}
+
+@keyframes admin-greeting-sparkle-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.admin-greeting-sparkle {
+  animation: admin-greeting-sparkle-float 3s ease-in-out infinite;
+}
+
+@keyframes admin-header-center-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.01);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-admin-header-center {
+  animation: admin-header-center-enter 560ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+}
+
+@keyframes admin-header-actions-enter {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-admin-header-actions {
+  animation: admin-header-actions-enter 460ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms backwards;
+}
+
+@keyframes admin-header-shimmer {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%);
+  }
+  18%, 78% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(360%);
+  }
+}
+
+.admin-header-shimmer {
+  animation: admin-header-shimmer 5.5s ease-in-out infinite;
+}
+
+@keyframes admin-clock-live {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(33, 185, 149, 0.28);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(33, 185, 149, 0);
+    transform: scale(1.12);
+  }
+}
+
+.admin-clock-live-dot {
+  animation: admin-clock-live 2.4s ease-out infinite;
+}
+
+@keyframes admin-clock-hand-tick {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.admin-clock-ticking-hand {
+  transform-box: view-box;
+  transform-origin: 10px 10px;
+  animation: admin-clock-hand-tick 60s steps(60, end) infinite;
+}
+
+@keyframes admin-weather-sun-rise {
+  0%, 100% {
+    opacity: 0.82;
+    transform: translateY(1px) scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1);
+  }
+}
+
+.admin-weather-sun-core {
+  transform-origin: 12px 12px;
+  animation: admin-weather-sun-rise 2.8s ease-in-out infinite;
+}
+
+@keyframes admin-weather-sun-rays-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.admin-weather-sun-rays {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: admin-weather-sun-rays-turn 18s linear infinite;
+}
+
+@keyframes admin-weather-cloud-drift {
+  from {
+    transform: translateX(-1px);
+  }
+  to {
+    transform: translateX(1px);
+  }
+}
+
+.admin-weather-cloud {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: admin-weather-cloud-drift 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes admin-weather-rain-fall {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translateY(-0.5px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(1.5px);
+  }
+}
+
+.admin-weather-rain {
+  animation: admin-weather-rain-fall 700ms ease-in infinite;
+}
+
+@keyframes admin-weather-fog-drift {
+  from {
+    transform: translateX(-1px);
+  }
+  to {
+    transform: translateX(1px);
+  }
+}
+
+.admin-weather-fog {
+  animation: admin-weather-fog-drift 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes admin-weather-lightning-flash {
+  0%, 72%, 100% {
+    opacity: 1;
+  }
+  74%, 76% {
+    opacity: 0.2;
+  }
+  78%, 80% {
+    opacity: 1;
+  }
+}
+
+.admin-weather-lightning {
+  animation: admin-weather-lightning-flash 2.8s steps(1, end) infinite;
 }
 
 @keyframes admin-notification-bell-ring {
@@ -763,6 +1332,21 @@ body {
   .animate-admin-enter,
   .animate-admin-brand-mark-enter,
   .animate-admin-brand-copy,
+  .animate-admin-day-overview,
+  .admin-date-label,
+  .admin-date-label::after,
+  .admin-greeting-sparkle,
+  .animate-admin-header-center,
+  .animate-admin-header-actions,
+  .admin-header-shimmer,
+  .admin-clock-live-dot,
+  .admin-clock-ticking-hand,
+  .admin-weather-sun-core,
+  .admin-weather-sun-rays,
+  .admin-weather-cloud,
+  .admin-weather-rain,
+  .admin-weather-fog,
+  .admin-weather-lightning,
   .animate-about-card-enter,
   .animate-experience-card-enter,
   .animate-highlight-card-enter,
