@@ -2149,7 +2149,9 @@ export default function AdminPage() {
         key={section}
         role="region"
         aria-label={`${tabs.find(([id]) => id === section)?.[1]} section`}
-        className="animate-admin-enter min-w-0"
+        className={`animate-admin-enter min-w-0 ${
+          section === "about" ? "overflow-x-clip" : ""
+        }`}
         style={{ animationDelay: "130ms" }}
       >
       {section === "feedback" ? (
