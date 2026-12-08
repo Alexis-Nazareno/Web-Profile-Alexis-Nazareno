@@ -63,6 +63,11 @@ import {
   isHighlightEnded,
 } from "../../lib/highlightSchedule.mjs";
 import { getAdminNotifications } from "../../lib/adminNotifications.mjs";
+import {
+  createHighlightPreview,
+  HIGHLIGHT_PREVIEW_STORAGE_KEY,
+  readHighlightPreview,
+} from "../../lib/highlightPreview.mjs";
 
 const defaultSections = {
   home: { ...defaultHome, published: false },
@@ -3409,6 +3414,8 @@ function HighlightEditor({
   onDelete,
   onClose,
 }) {
+  const [previewEnabled, setPreviewEnabled] = useState(false);
+  const [previewError, setPreviewError] = useState("");
   const schedule = getHighlightSchedule(item);
   const scheduleStatus =
     !schedule
@@ -3421,6 +3428,74 @@ function HighlightEditor({
             ? "Live now"
             : "Within schedule · draft";
   const isLive = scheduleStatus === "Live now";
+
+  useEffect(() => {
+    try {
+      setPreviewEnabled(
+        Boolean(readHighlightPreview(window.sessionStorage, item.id)),
+      );
+    } catch (previewStorageError) {
+      console.error("Could not read the homepage preview:", previewStorageError);
+      setPreviewError("The homepage preview could not be loaded in this browser.");
+    }
+  }, [item.id]);
+
+  useEffect(() => {
+    if (!previewEnabled) return;
+    try {
+      window.sessionStorage.setItem(
+        HIGHLIGHT_PREVIEW_STORAGE_KEY,
+        JSON.stringify(createHighlightPreview(item)),
+      );
+      setPreviewError("");
+    } catch (previewStorageError) {
+      console.error("Could not save the homepage preview:", previewStorageError);
+      setPreviewError("The homepage preview could not be saved in this browser.");
+    }
+  }, [item, previewEnabled]);
+
+  const handlePreviewChange = (event) => {
+    const enabled = event.target.checked;
+    if (!enabled) {
+      try {
+        window.sessionStorage.removeItem(HIGHLIGHT_PREVIEW_STORAGE_KEY);
+        setPreviewError("");
+      } catch (previewStorageError) {
+        console.error("Could not clear the homepage preview:", previewStorageError);
+        setPreviewError("The homepage preview could not be cleared in this browser.");
+        return;
+      }
+    }
+    setPreviewEnabled(enabled);
+  };
+
+  const handleOpenPreview = () => {
+    let previewWindow;
+    try {
+      previewWindow = window.open("about:blank", "_blank");
+      if (!previewWindow) {
+        throw new Error("The browser blocked opening a new tab.");
+      }
+
+      previewWindow.sessionStorage.setItem(
+        HIGHLIGHT_PREVIEW_STORAGE_KEY,
+        JSON.stringify(createHighlightPreview(item)),
+      );
+      previewWindow.opener = null;
+      window.sessionStorage.removeItem(HIGHLIGHT_PREVIEW_STORAGE_KEY);
+      previewWindow.location.replace(
+        `/?previewHighlight=${encodeURIComponent(item.id)}`,
+      );
+      setPreviewEnabled(false);
+      setPreviewError("");
+    } catch (previewStorageError) {
+      previewWindow?.close();
+      console.error("Could not open the homepage preview:", previewStorageError);
+      setPreviewError(
+        "Could not open the preview. Allow pop-ups for this site and try again.",
+      );
+    }
+  };
 
   return (
     <article className="space-y-4 rounded-xl border border-[#dce7e4] bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-[#102127]/80 sm:p-5">
@@ -3535,6 +3610,49 @@ function HighlightEditor({
           onUpload={(event) => onUpload(event, item.id)}
           onRemove={() => onRemoveImage(item)}
         />
+        <div className="flex flex-col gap-4 rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f0fbf6] to-[#e6f6ef] p-4 shadow-sm dark:border-[#2d705f] dark:from-[#123a31]/80 dark:to-[#102127] sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <label className="flex min-w-0 cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={previewEnabled}
+              onChange={handlePreviewChange}
+              className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-[#168e78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168e78] focus-visible:ring-offset-2 dark:focus-visible:ring-[#5be0bf] dark:focus-visible:ring-offset-[#102127]"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#183037] dark:text-white">
+                Preview on my homepage
+              </span>
+              <span className="mt-1 block max-w-xl text-xs font-normal leading-5 text-[#526e6b] dark:text-white/65">
+                Private preview in a new tab. Your scheduled dates and
+                publication status stay unchanged.
+              </span>
+            </span>
+          </label>
+          {previewEnabled && (
+            <button
+              type="button"
+              onClick={handleOpenPreview}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#168e78] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#0f766e] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] dark:focus-visible:outline-[#5be0bf]"
+            >
+              Open homepage preview
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                className="h-4 w-4"
+              >
+                <path d="M11 4h5v5m0-5-7 7M14 11v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4" />
+              </svg>
+            </button>
+          )}
+          {previewError && (
+            <p role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
+              {previewError}
+            </p>
+          )}
+        </div>
       </div>
       <div
         className={`grid gap-2 border-t border-[#dce7e4] pt-4 dark:border-white/10 ${
