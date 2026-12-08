@@ -3023,7 +3023,12 @@ function HighlightsManager({
   const [filter, setFilter] = useState("all");
   const [editingId, setEditingId] = useState(null);
   const cardListRef = useRef(null);
+  const itemCardRefs = useRef(new Map());
   const editorRef = useRef(null);
+  const openItemEditor = (itemId) => {
+    setFilter("all");
+    setEditingId(itemId);
+  };
   const pendingItems = getPendingHighlightItems(items);
   const pendingReadiness = pendingItems.map((item) => ({
     item,
@@ -3082,6 +3087,17 @@ function HighlightsManager({
 
   useEffect(() => {
     if (!editingId) return;
+    const cardList = cardListRef.current;
+    const editingCard = itemCardRefs.current.get(editingId);
+    if (cardList && editingCard) {
+      const listBounds = cardList.getBoundingClientRect();
+      const cardBounds = editingCard.getBoundingClientRect();
+      cardList.scrollTo({
+        left:
+          cardList.scrollLeft + cardBounds.left - listBounds.left - 8,
+        behavior: "smooth",
+      });
+    }
     editorRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "start",
@@ -3216,9 +3232,12 @@ function HighlightsManager({
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {upcomingItems.map(({ item, schedule }) => (
-              <article
+              <button
                 key={item.id}
-                className="flex min-w-0 items-center gap-3 rounded-xl border border-[#dce7e4] bg-white/80 p-3 dark:border-white/10 dark:bg-[#102127]/80"
+                type="button"
+                aria-label={`Edit ${item.kind === "holiday" ? "holiday" : "event"}: ${item.title || "Untitled event"}`}
+                onClick={() => openItemEditor(item.id)}
+                className="flex min-w-0 items-center gap-3 rounded-xl border border-[#dce7e4] bg-white/80 p-3 text-left transition hover:border-[#21b995] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] dark:border-white/10 dark:bg-[#102127]/80 dark:hover:border-[#5be0bf] dark:focus-visible:outline-[#5be0bf]"
               >
                 {item.image?.url ? (
                   <PortfolioImage
@@ -3252,7 +3271,7 @@ function HighlightsManager({
                     Starts in {formatScheduleCountdown(schedule.startMs, scheduleNow)}
                   </p>
                 </div>
-              </article>
+              </button>
             ))}
           </div>
         </div>
@@ -3273,16 +3292,23 @@ function HighlightsManager({
             ref={cardListRef}
             role="list"
             aria-label="Holiday and event items"
-            className="grid auto-cols-[80%] grid-flow-col gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:auto-cols-[48%] lg:auto-cols-[31%] xl:auto-cols-[18.5%]"
+            className="grid auto-cols-[80%] grid-flow-col gap-3 overflow-x-auto p-2 snap-x snap-mandatory sm:auto-cols-[48%] lg:auto-cols-[31%] xl:auto-cols-[18.5%]"
           >
             {visibleItems.map((item) => (
               <article
                 key={item.id}
+                ref={(element) => {
+                  if (element) {
+                    itemCardRefs.current.set(item.id, element);
+                  } else {
+                    itemCardRefs.current.delete(item.id);
+                  }
+                }}
                 role="listitem"
-                className={`flex min-h-64 snap-start flex-col justify-between rounded-xl border p-3 shadow-sm transition ${
+                className={`relative flex min-h-64 snap-start flex-col justify-between rounded-xl border p-3 shadow-sm transition ${
                   editingId === item.id
-                    ? "border-[#168e78] bg-[#eaf8f2] ring-2 ring-[#168e78]/20 dark:border-[#5be0bf] dark:bg-[#123a31] dark:ring-[#5be0bf]/20"
-                    : "border-[#dce7e4] bg-white/80 dark:border-white/10 dark:bg-[#102127]/80"
+                    ? "border-2 border-[#d99828] bg-[#fff4d8] shadow-md dark:border-[#f3c35f] dark:bg-[#453417]"
+                    : "border-[#dce7e4] bg-white/80 hover:border-[#21b995] dark:border-white/10 dark:bg-[#102127]/80 dark:hover:border-[#5be0bf]"
                 }`}
               >
                 <div>
@@ -3314,7 +3340,13 @@ function HighlightsManager({
                       : "Set a valid schedule"}
                   </p>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-label={`Edit ${item.kind === "holiday" ? "holiday" : "event"}: ${item.title || "Untitled event"}`}
+                  onClick={() => openItemEditor(item.id)}
+                  className="absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d99828] dark:focus-visible:outline-[#f3c35f]"
+                />
+                <div className="relative z-20 mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     aria-pressed={editingId === item.id}
