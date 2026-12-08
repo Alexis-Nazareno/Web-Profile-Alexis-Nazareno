@@ -199,26 +199,6 @@ export function PortfolioProvider({ children }) {
     };
   }, []);
 
-  const faviconUrl = branding.icon?.url || "/icon.png";
-  const faviconType = branding.icon?.contentType || "image/png";
-
-  useEffect(() => {
-    const iconLinks = Array.from(
-      document.querySelectorAll('link[rel~="icon"]'),
-    );
-    if (!iconLinks.length) {
-      const iconLink = document.createElement("link");
-      iconLink.rel = "icon";
-      document.head.appendChild(iconLink);
-      iconLinks.push(iconLink);
-    }
-
-    iconLinks.forEach((iconLink) => {
-      iconLink.href = faviconUrl;
-      iconLink.type = faviconType;
-    });
-  }, [faviconUrl, faviconType]);
-
   return (
     <PortfolioContext.Provider
       value={{

@@ -66,7 +66,7 @@ function supportsBirds() {
   return supported;
 }
 
-export default function VantaBirdsBackground() {
+export default function VantaBirdsBackground({ fullViewport = false }) {
   const backgroundRef = useRef(null);
 
   useEffect(() => {
@@ -181,7 +181,11 @@ export default function VantaBirdsBackground() {
     <div
       ref={backgroundRef}
       aria-hidden="true"
-      className="absolute inset-0 z-0"
+      className={
+        fullViewport
+          ? "admin-birds-backdrop pointer-events-none fixed inset-0 z-0"
+          : "absolute inset-0 z-0"
+      }
     />
   );
 }

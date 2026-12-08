@@ -20,6 +20,7 @@ export default function AboutPage() {
   const [timelineVisible, setTimelineVisible] = useState(false);
   const [showAllSkills, setShowAllSkills] = useState(false);
   const [skillQuery, setSkillQuery] = useState("");
+  const [photoAspectRatios, setPhotoAspectRatios] = useState({});
 
   useEffect(() => {
     const timeline = timelineRef.current;
@@ -91,14 +92,6 @@ export default function AboutPage() {
             typeof photo.publicId === "string",
         )
     : [];
-  const photoGridClass =
-    photos.length === 1
-      ? "lg:mx-auto lg:max-w-sm lg:grid-cols-1"
-      : photos.length === 2
-        ? "lg:mx-auto lg:max-w-3xl lg:grid-cols-2"
-        : photos.length === 3
-          ? "lg:grid-cols-3"
-          : "lg:grid-cols-4";
   const visibleSkills = skills.slice(0, 10);
   const normalizedSkillQuery = skillQuery.trim().toLowerCase();
   const matchingSkills = normalizedSkillQuery
@@ -167,19 +160,33 @@ export default function AboutPage() {
                 </span>
               </div>
               <div
-                className={`-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-3 sm:-mx-9 sm:gap-4 sm:px-9 lg:mx-0 lg:grid lg:snap-none lg:overflow-visible lg:px-0 lg:pb-0 ${photoGridClass}`}
+                className="-mx-6 flex items-start snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-3 sm:-mx-9 sm:gap-4 sm:px-9 lg:mx-0 lg:justify-center lg:snap-none lg:overflow-visible lg:px-0 lg:pb-0"
               >
                 {photos.map((photo, index) => (
                   <figure
                     key={photo.publicId}
-                    style={{ animationDelay: `${240 + index * 120}ms` }}
-                    className="animate-about-card-enter w-[min(78vw,20rem)] flex-none snap-center overflow-hidden rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f3fcf8] via-white to-[#e2f5eb] p-2 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#65c9a9] hover:shadow-lg dark:border-[#2d705f] dark:from-[#164138] dark:via-[#123a31] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 motion-reduce:transition-none lg:w-auto"
+                    style={{
+                      animationDelay: `${240 + index * 120}ms`,
+                      aspectRatio: photoAspectRatios[photo.publicId] || "2 / 3",
+                    }}
+                    className="animate-about-card-enter h-[min(92vw,22rem)] w-auto flex-none snap-center overflow-hidden rounded-2xl bg-[#eaf4ef] shadow-[0_8px_24px_rgba(16,54,48,0.08)] ring-1 ring-inset ring-[#d6e5de] transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_32px_rgba(16,54,48,0.14)] dark:bg-[#102127] dark:ring-white/10 motion-reduce:transition-none"
                   >
                     <PortfolioImage
                       url={photo.url}
                       alt={`${home.name}, photo ${index + 1}`}
                       objectFit="contain"
-                      className="aspect-[2/3] w-full rounded-xl bg-[#e7efec] dark:bg-[#0b1c22]"
+                      transparent
+                      onImageLoad={(event) => {
+                        const image = event.currentTarget;
+                        if (!image.naturalWidth || !image.naturalHeight) return;
+                        const aspectRatio = image.naturalWidth / image.naturalHeight;
+                        setPhotoAspectRatios((current) =>
+                          current[photo.publicId] === aspectRatio
+                            ? current
+                            : { ...current, [photo.publicId]: aspectRatio },
+                        );
+                      }}
+                      className="h-full w-full rounded-2xl"
                     />
                   </figure>
                 ))}
