@@ -70,11 +70,18 @@ export default function VantaBirdsBackground({ fullViewport = false }) {
   const backgroundRef = useRef(null);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const desktopViewport = fullViewport
+      ? window.matchMedia("(min-width: 768px)")
+      : null;
     let effect;
     let revealTimer;
     let isDisposed = false;
+    let isInitializing = false;
+    let generation = 0;
+
+    const canAnimate = () =>
+      !reducedMotion.matches && (!desktopViewport || desktopViewport.matches);
 
     const destroyEffect = () => {
       if (!effect) return;
@@ -87,78 +94,114 @@ export default function VantaBirdsBackground({ fullViewport = false }) {
       effect = null;
     };
 
-    const initializeBackground = async () => {
-      if (!supportsBirds()) {
-        console.warn("Vanta BIRDS background unavailable: required WebGL features are not supported.");
-        return;
-      }
-
-      const THREE = await import("three");
-      const previousThree = window.THREE;
-      window.THREE = THREE;
-
-      let birdsModule;
-      try {
-        birdsModule = await import("vanta/dist/vanta.birds.min");
-      } finally {
-        if (previousThree === undefined) {
-          delete window.THREE;
-        } else {
-          window.THREE = previousThree;
-        }
-      }
-
-      if (isDisposed || !backgroundRef.current) return;
-
-      backgroundRef.current.style.opacity = "0";
-      backgroundRef.current.style.transition = "opacity 600ms ease";
-      effect = birdsModule.default({
-        el: backgroundRef.current,
-        THREE,
-        ...getThemeOptions(),
-        mouseControls: true,
-        touchControls: true,
-        gyroControls: false,
-        minHeight: 200,
-        minWidth: 200,
-        scale: 1,
-        scaleMobile: 1,
-        quantity: 4,
-        birdSize: 0.75,
-        wingSpan: 14,
-        speedLimit: 3,
-        separation: 48,
-        alignment: 25,
-        cohesion: 1,
-      });
-
-      const velocityMaterial = effect.velocityVariable?.material;
-      if (!velocityMaterial || !effect.camera) {
-        console.warn("Vanta BIRDS background unavailable: initialization did not complete.");
-        destroyEffect();
-        return;
-      }
-      const centerAttraction = "velocity -= normalize( dir ) * delta * 5.;";
-      if (!velocityMaterial.fragmentShader.includes(centerAttraction)) {
-        throw new Error("The Vanta Birds flock shader could not be adjusted.");
-      }
-
-      velocityMaterial.fragmentShader = velocityMaterial.fragmentShader
-        .replace(centerAttraction, "velocity -= normalize( dir ) * delta * 2.5;");
-      velocityMaterial.needsUpdate = true;
-      effect.camera.position.y = -40;
-
-      revealTimer = window.setTimeout(() => {
-        if (backgroundRef.current && !isDisposed) {
-          backgroundRef.current.style.opacity = "1";
-        }
-      }, 5000);
+    const stopBackground = () => {
+      generation += 1;
+      isInitializing = false;
+      window.clearTimeout(revealTimer);
+      revealTimer = undefined;
+      destroyEffect();
+      if (backgroundRef.current) backgroundRef.current.style.opacity = "";
     };
 
-    initializeBackground().catch((error) => {
-      destroyEffect();
-      console.error("Unable to initialize the Vanta BIRDS background.", error);
-    });
+    const initializeBackground = async () => {
+      if (!canAnimate() || effect || isInitializing || isDisposed) return;
+      const currentGeneration = ++generation;
+      isInitializing = true;
+
+      try {
+        if (!supportsBirds()) {
+          console.warn("Vanta BIRDS background unavailable: required WebGL features are not supported.");
+          return;
+        }
+
+        const THREE = await import("three");
+        const previousThree = window.THREE;
+        window.THREE = THREE;
+
+        let birdsModule;
+        try {
+          birdsModule = await import("vanta/dist/vanta.birds.min");
+        } finally {
+          if (previousThree === undefined) {
+            delete window.THREE;
+          } else {
+            window.THREE = previousThree;
+          }
+        }
+
+        if (
+          isDisposed ||
+          !canAnimate() ||
+          generation !== currentGeneration ||
+          !backgroundRef.current
+        ) {
+          return;
+        }
+
+        backgroundRef.current.style.opacity = "0";
+        backgroundRef.current.style.transition = "opacity 600ms ease";
+        effect = birdsModule.default({
+          el: backgroundRef.current,
+          THREE,
+          ...getThemeOptions(),
+          mouseControls: true,
+          touchControls: true,
+          gyroControls: false,
+          minHeight: 200,
+          minWidth: 200,
+          scale: 1,
+          scaleMobile: 1,
+          quantity: 4,
+          birdSize: 0.75,
+          wingSpan: 14,
+          speedLimit: 3,
+          separation: 48,
+          alignment: 25,
+          cohesion: 1,
+        });
+
+        const velocityMaterial = effect.velocityVariable?.material;
+        if (!velocityMaterial || !effect.camera) {
+          console.warn("Vanta BIRDS background unavailable: initialization did not complete.");
+          destroyEffect();
+          return;
+        }
+        const centerAttraction = "velocity -= normalize( dir ) * delta * 5.;";
+        if (!velocityMaterial.fragmentShader.includes(centerAttraction)) {
+          throw new Error("The Vanta Birds flock shader could not be adjusted.");
+        }
+
+        velocityMaterial.fragmentShader = velocityMaterial.fragmentShader
+          .replace(centerAttraction, "velocity -= normalize( dir ) * delta * 2.5;");
+        velocityMaterial.needsUpdate = true;
+        effect.camera.position.y = -40;
+
+        revealTimer = window.setTimeout(() => {
+          if (backgroundRef.current && !isDisposed) {
+            backgroundRef.current.style.opacity = "1";
+          }
+        }, 5000);
+      } catch (error) {
+        if (generation === currentGeneration) {
+          destroyEffect();
+          console.error("Unable to initialize the Vanta BIRDS background.", error);
+        }
+      } finally {
+        if (generation === currentGeneration) isInitializing = false;
+      }
+    };
+
+    const syncBackground = () => {
+      if (canAnimate()) {
+        void initializeBackground();
+      } else {
+        stopBackground();
+      }
+    };
+
+    syncBackground();
+    reducedMotion.addEventListener("change", syncBackground);
+    desktopViewport?.addEventListener("change", syncBackground);
 
     const themeObserver = new MutationObserver(() => {
       effect?.setOptions(getThemeOptions());
@@ -171,11 +214,12 @@ export default function VantaBirdsBackground({ fullViewport = false }) {
 
     return () => {
       isDisposed = true;
-      window.clearTimeout(revealTimer);
+      stopBackground();
       themeObserver.disconnect();
-      destroyEffect();
+      reducedMotion.removeEventListener("change", syncBackground);
+      desktopViewport?.removeEventListener("change", syncBackground);
     };
-  }, []);
+  }, [fullViewport]);
 
   return (
     <div

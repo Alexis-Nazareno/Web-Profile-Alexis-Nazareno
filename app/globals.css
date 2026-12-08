@@ -659,6 +659,12 @@ html.dark .admin-birds-backdrop {
   background-color: #07192f;
 }
 
+@media (max-width: 767px) {
+  .admin-birds-backdrop {
+    display: none;
+  }
+}
+
 ::selection {
   background: #b7f4e3;
   color: #102127;
