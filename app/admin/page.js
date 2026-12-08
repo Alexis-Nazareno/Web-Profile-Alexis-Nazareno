@@ -25,6 +25,7 @@ import { usePortfolio } from "../components/PortfolioProvider";
 import MonthPicker from "../components/MonthPicker";
 import ManilaDateTimePicker from "../components/ManilaDateTimePicker";
 import RichTextEditor from "../components/RichTextEditor";
+import VantaBirdsBackground from "../components/VantaBirdsBackground";
 import BulkContentImport from "./BulkContentImport";
 import {
   deleteContent,
@@ -36,7 +37,11 @@ import {
   saveImportedDrafts,
   unpublishDraft,
 } from "../../lib/contentAdmin";
-import { uploadCloudinaryFiles } from "../../lib/cloudinaryClient";
+import {
+  MAX_ABOUT_PHOTO_FILE_SIZE_BYTES,
+  MAX_ABOUT_PHOTO_FILE_SIZE_MB,
+  uploadCloudinaryFiles,
+} from "../../lib/cloudinaryClient";
 import { certificateFileAccept, isCertificateFile } from "../../lib/certificateFiles.mjs";
 import { splitTrainingAndWorkAchievements } from "../../lib/workAchievements.mjs";
 import { adminUid, auth, db, isFirebaseConfigured } from "../../lib/firebase";
@@ -993,7 +998,7 @@ export default function AdminPage() {
 
     if (!BRAND_ICON_TYPES.has(file.type)) {
       showActionError(
-        "Choose a PNG, JPG, WEBP, or GIF image for the logo and favicon.",
+        "Choose a PNG, JPG, WEBP, or GIF image for the site logo.",
       );
       return;
     }
@@ -1007,7 +1012,7 @@ export default function AdminPage() {
     setMessage("");
     setActionModal({
       status: "loading",
-      message: "Uploading the logo and updating the site favicon. Please wait.",
+      message: "Uploading the site logo. Please wait.",
     });
 
     let uploadedIcon = null;
@@ -1020,7 +1025,7 @@ export default function AdminPage() {
         { icon: asset, updatedAt: serverTimestamp() },
         { merge: true },
       );
-      const successMessage = "The site logo and favicon were updated.";
+      const successMessage = "The site logo was updated.";
       setMessage(successMessage);
       setMessageTone("success");
       setActionModal({ status: "success", message: successMessage });
@@ -1033,7 +1038,7 @@ export default function AdminPage() {
       setActionModal({
         status: "error",
         message: uploadedIcon
-          ? `The image uploaded, but could not be saved as the site logo and favicon. ${errorMessage}`
+          ? `The image uploaded, but could not be saved as the site logo. ${errorMessage}`
           : errorMessage,
       });
     } finally {
@@ -1119,13 +1124,20 @@ export default function AdminPage() {
       );
       return;
     }
-    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
-      showActionError("Each file must be 5 MB or smaller.");
+    const isAboutPhotos = section === "about" && field === "photos";
+    const maximumFileSize = isAboutPhotos
+      ? MAX_ABOUT_PHOTO_FILE_SIZE_BYTES
+      : 5 * 1024 * 1024;
+    if (files.some((file) => file.size > maximumFileSize)) {
+      showActionError(
+        isAboutPhotos
+          ? `Each About photo must be ${MAX_ABOUT_PHOTO_FILE_SIZE_MB} MB or smaller.`
+          : "Each file must be 5 MB or smaller.",
+      );
       return;
     }
 
     const isHomeMedia = section === "home";
-    const isAboutPhotos = section === "about" && field === "photos";
     const isExperienceLogo =
       section === "experience" && field === "organizationLogo";
     const item = isHomeMedia || isAboutPhotos
@@ -1179,7 +1191,9 @@ export default function AdminPage() {
       message: `Uploading ${files.length} file${files.length === 1 ? "" : "s"} to Cloudinary. Please wait.`,
     });
     try {
-      const uploadedAssets = await uploadCloudinaryFiles(files);
+      const uploadedAssets = await uploadCloudinaryFiles(files, {
+        maximumFileSize,
+      });
       if (isHomeMedia) {
         updateSection("home", field, uploadedAssets[0]);
       } else if (isAboutPhotos) {
@@ -1747,73 +1761,89 @@ export default function AdminPage() {
 
   if (!isFirebaseConfigured) {
     return (
-      <section className="mx-auto max-w-2xl px-5 py-12">
-        <h1 className="mb-4 text-3xl font-bold">Portfolio Studio</h1>
-        <p>Firebase is not configured. Copy the values from firebase.env.example to .env.local.</p>
-      </section>
+      <>
+        <VantaBirdsBackground fullViewport />
+        <section className="relative z-10 mx-auto max-w-2xl px-5 py-12">
+          <h1 className="mb-4 text-3xl font-bold">Portfolio Studio</h1>
+          <p>Firebase is not configured. Copy the values from firebase.env.example to .env.local.</p>
+        </section>
+      </>
     );
   }
 
   if (!adminUid) {
     return (
-      <section className="mx-auto max-w-2xl px-5 py-12">
-        <h1 className="mb-4 text-3xl font-bold">Portfolio Studio</h1>
-        <p>
-          Set NEXT_PUBLIC_FIREBASE_ADMIN_UID to the admin user&apos;s UID from
-          Firebase Authentication before signing in.
-        </p>
-      </section>
+      <>
+        <VantaBirdsBackground fullViewport />
+        <section className="relative z-10 mx-auto max-w-2xl px-5 py-12">
+          <h1 className="mb-4 text-3xl font-bold">Portfolio Studio</h1>
+          <p>
+            Set NEXT_PUBLIC_FIREBASE_ADMIN_UID to the admin user&apos;s UID from
+            Firebase Authentication before signing in.
+          </p>
+        </section>
+      </>
     );
   }
 
   if (!authReady) {
-    return <AdminSessionSkeleton />;
+    return (
+      <>
+        <VantaBirdsBackground fullViewport />
+        <div className="relative z-10">
+          <AdminSessionSkeleton />
+        </div>
+      </>
+    );
   }
 
   if (!user) {
     return (
-      <section className="mx-auto max-w-md px-5 py-12">
-        <h1 className="mb-2 text-3xl font-bold">Portfolio Studio</h1>
-        <p className="mb-6 text-gray-600 dark:text-gray-300">
-          Sign in with the admin account created in Firebase Authentication.
-        </p>
-        {error && (
-          <AdminNotice tone="error" onDismiss={() => setError("")}>
-            {error}
-          </AdminNotice>
-        )}
-        <form onSubmit={handleSignIn} className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block">Admin email</span>
-            <input
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded border border-gray-300 bg-transparent p-3"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block">Password</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded border border-gray-300 bg-transparent p-3"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-lg bg-[#168e78] px-4 py-3 font-semibold text-white transition hover:bg-[#0f766e] disabled:opacity-60 dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce]"
-          >
-            {busy ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-      </section>
+      <>
+        <VantaBirdsBackground fullViewport />
+        <section className="relative z-10 mx-auto max-w-md px-5 py-12">
+          <h1 className="mb-2 text-3xl font-bold">Portfolio Studio</h1>
+          <p className="mb-6 text-gray-600 dark:text-gray-300">
+            Sign in with the admin account created in Firebase Authentication.
+          </p>
+          {error && (
+            <AdminNotice tone="error" onDismiss={() => setError("")}>
+              {error}
+            </AdminNotice>
+          )}
+          <form onSubmit={handleSignIn} className="space-y-4">
+            <label className="block">
+              <span className="mb-1 block">Admin email</span>
+              <input
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="w-full rounded border border-gray-300 bg-transparent p-3"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block">Password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="w-full rounded border border-gray-300 bg-transparent p-3"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-lg bg-[#168e78] px-4 py-3 font-semibold text-white transition hover:bg-[#0f766e] disabled:opacity-60 dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce]"
+            >
+              {busy ? "Signing in..." : "Sign in"}
+            </button>
+          </form>
+        </section>
+      </>
     );
   }
 
@@ -1865,7 +1895,9 @@ export default function AdminPage() {
   };
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+    <>
+      <VantaBirdsBackground fullViewport />
+      <section className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
       {actionModal && (
         <ActionFeedbackModal
           action={actionModal}
@@ -1890,7 +1922,7 @@ export default function AdminPage() {
                 id="site-brand-icon-input"
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                aria-label="Upload a new logo and favicon"
+                aria-label="Upload a new site logo"
                 className="sr-only"
                 disabled={busy || uploading}
                 onChange={uploadSiteIcon}
@@ -1910,9 +1942,9 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => brandIconInputRef.current?.click()}
                     disabled={busy || uploading}
-                    aria-label="Edit logo and favicon"
+                    aria-label="Edit site logo"
                     aria-controls="site-brand-icon-input"
-                    title="Edit logo and favicon"
+                    title="Edit site logo"
                     className="absolute -bottom-1 -right-1 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#168e78] text-white shadow-md transition duration-200 hover:scale-110 hover:bg-[#0f766e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21b995] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#102127] dark:bg-[#4ed8b6] dark:text-[#09201e] dark:hover:bg-[#7ce9ce] motion-reduce:transition-none"
                   >
                     <svg
@@ -2139,7 +2171,13 @@ export default function AdminPage() {
             </h2>
           </div>
 
-          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-[#dce7e4] bg-white/70 p-5 shadow-sm dark:border-white/10 dark:bg-[#102127]/70 sm:grid-cols-2">
+          <div
+            className={`grid min-w-0 grid-cols-1 rounded-3xl border bg-white/75 shadow-sm dark:border-white/10 dark:bg-[#102127]/70 sm:grid-cols-2 ${
+              section === "about"
+                ? "gap-5 border-[#cfe4dc] p-4 sm:p-6"
+                : "gap-4 border-[#dce7e4] p-5"
+            }`}
+          >
             <div className="flex justify-end sm:col-span-2">
               <ContentStatusBadge item={sectionData} />
             </div>
@@ -2187,33 +2225,106 @@ export default function AdminPage() {
             )}
 
             {section === "about" && (
-              <>
-                <TextField
-                  label="About / biography"
-                  multiline
-                  value={sectionData.bio}
-                  onChange={(value) => updateSection(section, "bio", value)}
-                  className="sm:col-span-2"
-                />
-                <TextField
-                  label="Position"
-                  value={sectionData.position}
-                  onChange={(value) => updateSection(section, "position", value)}
-                />
-                <TextField
-                  label="Education"
-                  value={sectionData.education}
-                  onChange={(value) => updateSection(section, "education", value)}
-                />
-                <TextField
-                  label="Location"
-                  value={sectionData.location}
-                  onChange={(value) => updateSection(section, "location", value)}
-                />
-                <div className="rounded-xl border border-[#dce7e4] p-4 dark:border-white/10 sm:col-span-2">
+              <div className="sm:col-span-2 grid min-w-0 grid-cols-1 gap-4">
+                <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.85fr)]">
+                  <div className="flex min-w-0 flex-col rounded-2xl border border-[#cfe4dc] bg-gradient-to-br from-[#f3fbf7] via-white to-[#edf8f3] p-4 dark:border-white/10 dark:from-[#12352f] dark:via-[#102127] dark:to-[#102b2b] sm:p-5">
+                    <div className="mb-4">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#168e78] dark:text-[#5be0bf]">
+                        Your story
+                      </p>
+                      <p className="mt-1 text-sm text-[#65777a] dark:text-white/55">
+                        Introduce yourself and share what you do.
+                      </p>
+                    </div>
+                    <TextField
+                      label="About / biography"
+                      multiline
+                      rows={6}
+                      value={sectionData.bio}
+                      onChange={(value) => updateSection(section, "bio", value)}
+                      decoratedLabel
+                      className="flex min-h-0 flex-1 flex-col"
+                      controlClassName="min-h-56 flex-1 resize-y rounded-xl leading-6 lg:min-h-[24rem]"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-4">
+                    <div className="rounded-2xl border border-[#dce7e4] bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#168e78] dark:text-[#5be0bf]">
+                          Profile details
+                        </p>
+                        <p className="mt-1 text-sm text-[#65777a] dark:text-white/55">
+                          The key facts visitors see on your About page.
+                        </p>
+                      </div>
+                      <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                        <TextField
+                          label="Position"
+                          value={sectionData.position}
+                          onChange={(value) => updateSection(section, "position", value)}
+                          decoratedLabel
+                        />
+                        <TextField
+                          label="Education"
+                          value={sectionData.education}
+                          onChange={(value) => updateSection(section, "education", value)}
+                          decoratedLabel
+                        />
+                        <TextField
+                          label="Location"
+                          value={sectionData.location}
+                          onChange={(value) => updateSection(section, "location", value)}
+                          decoratedLabel
+                          className="sm:col-span-2"
+                        />
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-[#9bdcc8] bg-gradient-to-br from-[#f3fbf7] via-white to-[#eaf8f2] p-4 shadow-sm dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] sm:p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#168e78] dark:text-[#5be0bf]">
+                            Your toolkit
+                          </p>
+                          <h3 className="mt-1 font-semibold text-[#20363a] dark:text-white/90">
+                            Skills & strengths
+                          </h3>
+                          <p className="mt-1 text-sm text-[#65777a] dark:text-white/55">
+                            Separate each skill with a comma.
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#c8e8dc] bg-white/80 px-3 py-1 text-xs font-semibold tabular-nums text-[#168e78] dark:border-white/10 dark:bg-white/5 dark:text-[#83e6ce]">
+                          {Array.isArray(sectionData.skills)
+                            ? sectionData.skills.length
+                            : 0}{" "}
+                          skills
+                        </span>
+                      </div>
+                      <TextField
+                        label="Skills"
+                        multiline
+                        rows={2}
+                        value={(sectionData.skills || []).join(", ")}
+                        onChange={(value) =>
+                          updateSection(
+                            section,
+                            "skills",
+                            value.split(",").map((skill) => skill.trim()).filter(Boolean),
+                          )
+                        }
+                        className="mt-4"
+                        decoratedLabel
+                        controlClassName="min-h-20 resize-none rounded-xl leading-6"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-[#dce7e4] bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-semibold">More about you</h3>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#168e78] dark:text-[#5be0bf]">
+                        Personal touches
+                      </p>
+                      <h3 className="mt-1 font-semibold">More about you</h3>
                       <p className="mt-1 text-sm text-[#65777a] dark:text-white/60">
                         Add details like languages, interests, or work style. These show in My Perspective.
                       </p>
@@ -2221,7 +2332,7 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={addAboutDetail}
-                      className="rounded-lg border border-[#45b69a] px-3 py-2 text-sm font-semibold text-[#126d5b] transition hover:bg-[#e8f7f2] dark:border-[#327d70] dark:text-[#83e6ce] dark:hover:bg-[#123a34]"
+                      className="shrink-0 rounded-xl border border-[#45b69a] bg-white px-4 py-2 text-sm font-semibold text-[#126d5b] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#e8f7f2] hover:shadow-md dark:border-[#327d70] dark:bg-white/5 dark:text-[#83e6ce] dark:hover:bg-[#123a34] motion-reduce:transform-none"
                     >
                       Add detail
                     </button>
@@ -2232,7 +2343,7 @@ export default function AdminPage() {
                   ).map((detail, index) => (
                     <div
                       key={index}
-                      className="mt-4 grid min-w-0 grid-cols-1 items-end gap-3 rounded-lg bg-[#f5f9f7] p-3 dark:bg-white/5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+                      className="mt-4 grid min-w-0 grid-cols-1 items-end gap-3 rounded-xl border border-[#dce7e4] bg-[#f5f9f7] p-3 dark:border-white/10 dark:bg-white/5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:p-4"
                     >
                       <TextField
                         label="Label"
@@ -2240,6 +2351,7 @@ export default function AdminPage() {
                         onChange={(value) =>
                           updateAboutDetail(index, "label", value)
                         }
+                        decoratedLabel
                       />
                       <TextField
                         label="Detail"
@@ -2247,6 +2359,7 @@ export default function AdminPage() {
                         onChange={(value) =>
                           updateAboutDetail(index, "value", value)
                         }
+                        decoratedLabel
                       />
                       <button
                         type="button"
@@ -2279,18 +2392,7 @@ export default function AdminPage() {
                   }
                   onMove={shiftAboutPhoto}
                 />
-                <TextField
-                  label="Skills (comma separated)"
-                  value={(sectionData.skills || []).join(", ")}
-                  onChange={(value) =>
-                    updateSection(
-                      section,
-                      "skills",
-                      value.split(",").map((skill) => skill.trim()).filter(Boolean),
-                    )
-                  }
-                />
-              </>
+              </div>
             )}
 
             {section === "contact" && (
@@ -2562,7 +2664,8 @@ export default function AdminPage() {
         </div>
       )}
       </div>
-    </section>
+      </section>
+    </>
   );
 }
 
@@ -4232,9 +4335,11 @@ function TextField({
   value = "",
   onChange,
   multiline = false,
+  rows = 5,
   type = "text",
   required = false,
   className = "",
+  controlClassName = "",
   decoratedLabel = false,
 }) {
   return (
@@ -4246,11 +4351,11 @@ function TextField({
       )}
       {multiline ? (
         <textarea
-          rows={5}
+          rows={rows}
           required={required}
           value={value || ""}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full min-w-0 max-w-full rounded-lg border border-[#cbd9d5] bg-white px-3 py-2.5 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/20"
+          className={`w-full min-w-0 max-w-full rounded-lg border border-[#cbd9d5] bg-white px-3 py-2.5 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/20 ${controlClassName}`}
         />
       ) : (
         <input
@@ -4258,7 +4363,7 @@ function TextField({
           required={required}
           value={value || ""}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full min-w-0 max-w-full rounded-lg border border-[#cbd9d5] bg-white px-3 py-2.5 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/20"
+          className={`w-full min-w-0 max-w-full rounded-lg border border-[#cbd9d5] bg-white px-3 py-2.5 text-[#122126] outline-none transition focus:border-[#22a98a] focus:ring-2 focus:ring-[#22a98a]/20 dark:border-white/15 dark:bg-[#0b1c22] dark:text-white dark:focus:border-[#5be0bf] dark:focus:ring-[#5be0bf]/20 ${controlClassName}`}
         />
       )}
     </label>
@@ -4618,17 +4723,28 @@ function AboutPhotoField({
   const atLimit = images.length >= maximumImages;
 
   return (
-    <div className="rounded-xl border border-[#dce7e4] p-4 dark:border-white/10 sm:col-span-2">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="rounded-2xl border border-[#cfe4dc] bg-gradient-to-br from-white via-white to-[#f2faf6] p-4 dark:border-white/10 dark:from-[#102127] dark:via-[#102127] dark:to-[#12352f] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="font-semibold">About photos</h3>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#168e78] dark:text-[#5be0bf]">
+            Visual story
+          </p>
+          <h3 className="mt-1 font-semibold">About photos</h3>
           <p className="mt-1 text-sm text-[#65777a] dark:text-white/60">
-            Add up to {maximumImages} photos of yourself to your About page.
-            JPG, PNG, or WEBP; 5 MB max each. Photos appear in this order; use
-            Earlier or Later to rearrange them.
+            Add up to {maximumImages} photos. JPG, PNG, or WEBP, up to{" "}
+            {MAX_ABOUT_PHOTO_FILE_SIZE_MB} MB each.
+            Use Earlier or Later to change their order.
           </p>
         </div>
-        <label className="inline-flex cursor-pointer items-center rounded-lg border border-[#45b69a] bg-[#e8f7f2] px-4 py-2 text-sm font-semibold text-[#126d5b] transition hover:bg-[#d7f0e7] focus-within:ring-2 focus-within:ring-[#22a98a]/30 dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f]">
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="rounded-full border border-[#dce7e4] bg-white/80 px-3 py-1 text-xs font-semibold tabular-nums text-[#526c63] dark:border-white/10 dark:bg-white/5 dark:text-white/65">
+            {images.length} / {maximumImages}
+          </span>
+          <label className={`inline-flex items-center rounded-xl border px-4 py-2 text-sm font-semibold transition focus-within:ring-2 focus-within:ring-[#22a98a]/30 ${
+            atLimit || busy
+              ? "cursor-not-allowed border-[#dce7e4] bg-[#f3f7f5] text-[#82938b] dark:border-white/10 dark:bg-white/5 dark:text-white/40"
+              : "cursor-pointer border-[#45b69a] bg-[#e8f7f2] text-[#126d5b] shadow-sm hover:-translate-y-0.5 hover:bg-[#d7f0e7] hover:shadow-md dark:border-[#327d70] dark:bg-[#123a34] dark:text-[#83e6ce] dark:hover:bg-[#18483f] motion-reduce:transform-none"
+          }`}>
           {atLimit ? "Photo limit reached" : "Add photos"}
           <input
             type="file"
@@ -4639,26 +4755,28 @@ function AboutPhotoField({
             onChange={(event) => onUpload(event, null)}
           />
         </label>
+        </div>
       </div>
       {images.length > 0 ? (
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
           {images.map((image, index) => (
             <div
               key={image.publicId}
-              className="rounded-xl border border-[#dce7e4] bg-[#f7fbfa] p-2 dark:border-white/10 dark:bg-[#0b1c22]/70"
+              className="group/photo w-60 flex-none snap-start overflow-hidden rounded-2xl border border-[#dce7e4] bg-white p-2 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#21b995]/50 hover:shadow-lg dark:border-white/10 dark:bg-[#0b1c22]/70 motion-reduce:transform-none motion-reduce:transition-none"
             >
               <PortfolioImage
                 url={image.url}
                 alt={`Graduation photo ${index + 1}`}
-                className="h-28 w-full rounded-lg"
+                objectFit="contain"
+                className="aspect-[4/5] w-full rounded-xl bg-[#e7efec] dark:bg-[#0b1c22]"
               />
               <p
-                className="mt-2 truncate text-xs font-medium"
+                className="mt-3 truncate px-1 text-xs font-semibold text-[#365054] dark:text-white/75"
                 title={image.name || `Graduation photo ${index + 1}`}
               >
                 {image.name || `Graduation photo ${index + 1}`}
               </p>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#e6eeeb] px-1 pb-2 text-xs dark:border-white/10">
                 <button
                   type="button"
                   disabled={busy || index === 0}
@@ -4678,7 +4796,7 @@ function AboutPhotoField({
                   Later
                 </button>
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#dce7e4] pt-2 dark:border-white/10">
+              <div className="flex items-center justify-between gap-2 px-1 pt-2">
                 <label className="cursor-pointer text-xs font-medium text-[#168e78] transition hover:text-[#0f766e] dark:text-[#5be0bf] dark:hover:text-[#a3f3df]">
                   Replace
                   <input
@@ -4702,9 +4820,8 @@ function AboutPhotoField({
           ))}
         </div>
       ) : (
-        <p className="mt-4 rounded-lg border border-dashed border-[#cbd9d5] px-4 py-5 text-center text-sm text-[#65777a] dark:border-white/15 dark:text-white/50">
-          No photos added yet. Your About page stays unchanged until you add and
-          publish photos.
+        <p className="mt-5 rounded-2xl border border-dashed border-[#cbd9d5] bg-white/60 px-4 py-8 text-center text-sm text-[#65777a] dark:border-white/15 dark:bg-white/[0.03] dark:text-white/50">
+          No photos yet. Add a few to make your About page feel more personal.
         </p>
       )}
     </div>

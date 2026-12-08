@@ -651,6 +651,14 @@ body {
     color 0.3s ease;
 }
 
+.admin-birds-backdrop {
+  background-color: #f7faf9;
+}
+
+html.dark .admin-birds-backdrop {
+  background-color: #07192f;
+}
+
 ::selection {
   background: #b7f4e3;
   color: #102127;
