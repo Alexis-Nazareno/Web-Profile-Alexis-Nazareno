@@ -16,6 +16,9 @@ import { formatExperienceDateRange } from "../lib/experienceDates";
 import {
   isHighlightActive,
 } from "../lib/highlightSchedule.mjs";
+import {
+  readHighlightPreview,
+} from "../lib/highlightPreview.mjs";
 
 const EXPERIENCE_PAGE_SIZE = 3;
 
@@ -137,6 +140,8 @@ export default function HomePage() {
   } = usePortfolio();
   const [experiencePage, setExperiencePage] = useState(0);
   const [scheduleNow, setScheduleNow] = useState(0);
+  const [highlightPreview, setHighlightPreview] = useState(null);
+  const [highlightPreviewError, setHighlightPreviewError] = useState("");
   const experiencePageCount = Math.ceil(
     experience.length / EXPERIENCE_PAGE_SIZE,
   );
@@ -161,6 +166,23 @@ export default function HomePage() {
     return () => window.clearInterval(intervalId);
   }, []);
 
+  useEffect(() => {
+    const previewId = new URLSearchParams(window.location.search).get(
+      "previewHighlight",
+    );
+    if (!previewId) return;
+
+    try {
+      const preview = readHighlightPreview(window.sessionStorage, previewId);
+      if (preview) setHighlightPreview(preview);
+    } catch (previewStorageError) {
+      console.error("Could not load the homepage preview:", previewStorageError);
+      setHighlightPreviewError(
+        "The homepage preview could not be loaded in this browser.",
+      );
+    }
+  }, []);
+
   if (loading) return <HomeSkeleton />;
 
   const initials = (home.name || "AN")
@@ -172,9 +194,15 @@ export default function HomePage() {
     .toUpperCase();
   const location = about.location || contact.location || "Manila, Philippines";
   const heroSummary = getHeroSummary(home.headline);
-  const visibleHighlights = highlights.filter((item) =>
-    isHighlightActive(item, scheduleNow),
-  );
+  const visibleHighlights = highlights
+    .filter(
+      (item) =>
+        item.id !== highlightPreview?.id &&
+        isHighlightActive(item, scheduleNow),
+    )
+    .concat(
+      highlightPreview ? [{ ...highlightPreview, isPreview: true }] : [],
+    );
   const visibleHolidayCount = visibleHighlights.filter(
     (item) => item.kind === "holiday",
   ).length;
@@ -323,6 +351,20 @@ export default function HomePage() {
               </p>
             </div>
             <div className="space-y-7">
+              {highlightPreviewError && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  {highlightPreviewError}
+                </p>
+              )}
+              {highlightPreview && (
+                <p className="rounded-xl border border-[#9bdcc8] bg-[#eaf8f2] px-4 py-3 text-sm text-[#126d5b] dark:border-[#2d705f] dark:bg-[#123a31] dark:text-[#a7eed9]">
+                  Preview mode: only you can see this item in this browser.
+                  Its scheduled dates and publication status are unchanged.
+                </p>
+              )}
               {visibleHighlights.map((item, index) => (
                 <HolidayEventCard key={item.id} item={item} index={index} />
               ))}

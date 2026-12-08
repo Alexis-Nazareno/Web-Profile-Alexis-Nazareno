@@ -171,9 +171,17 @@ export default function HolidayEventCard({ item, index }) {
             <span className="rounded-full bg-[#e4f5ea] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#146b55] dark:bg-[#5be0bf]/15 dark:text-[#a7eed9]">
               {item.kind === "holiday" ? "Holiday" : "Event"}
             </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#f2aaa5] bg-gradient-to-r from-[#fff1ef] to-[#ffe1de] px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#b42318] shadow-[0_6px_18px_rgba(180,35,24,0.14)] dark:border-[#8f393b]/70 dark:from-[#482127] dark:to-[#351b20] dark:text-[#ffaaa8] dark:shadow-[0_6px_18px_rgba(239,68,68,0.2)]">
-              <span aria-hidden="true" className="event-status-dot h-2.5 w-2.5 rounded-full bg-[#dc2626] dark:bg-[#ff7777]" />
-              Happening now
+            <span className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.15em] shadow-[0_6px_18px_rgba(16,54,48,0.12)] ${
+              item.isPreview
+                ? "border-[#9bdcc8] bg-[#eaf8f2] text-[#126d5b] dark:border-[#2d705f] dark:bg-[#123a31] dark:text-[#a7eed9]"
+                : "border-[#f2aaa5] bg-gradient-to-r from-[#fff1ef] to-[#ffe1de] text-[#b42318] shadow-[0_6px_18px_rgba(180,35,24,0.14)] dark:border-[#8f393b]/70 dark:from-[#482127] dark:to-[#351b20] dark:text-[#ffaaa8] dark:shadow-[0_6px_18px_rgba(239,68,68,0.2)]"
+            }`}>
+              <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${
+                item.isPreview
+                  ? "bg-[#168e78] dark:bg-[#5be0bf]"
+                  : "event-status-dot bg-[#dc2626] dark:bg-[#ff7777]"
+              }`} />
+              {item.isPreview ? "Preview only" : "Happening now"}
             </span>
           </div>
           <h3 className="mt-5 break-words text-2xl font-semibold leading-tight tracking-[-0.035em] text-[#173c35] dark:text-white sm:text-3xl lg:text-4xl">
