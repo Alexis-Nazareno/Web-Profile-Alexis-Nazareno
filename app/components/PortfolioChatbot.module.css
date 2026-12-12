@@ -64,6 +64,7 @@
     linear-gradient(145deg, #f4fcf8, #f7faff 65%, #fbf8ff);
   scrollbar-color: rgba(22, 142, 120, 0.32) transparent;
   scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 
 :global(.dark) .chatMessages {
@@ -291,3 +292,13 @@
     animation: none;
   }
 }
+
+  @media (max-width: 767px) {
+    .chatPanel .chatHeader {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+
+    .chatPanel > form {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  }
