@@ -33,6 +33,11 @@ NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
 NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
 ```
 
+The public pages include route-specific titles and descriptions, a shared
+social preview image, canonical URLs, and Open Graph/Twitter metadata. Set
+`NEXT_PUBLIC_SITE_URL` to the canonical deployed URL if it differs from the
+default portfolio domain.
+
 The admin dashboard includes a Gemini-powered floating chat assistant. To
 enable it, create a Gemini API key in Google AI Studio and set
 `GEMINI_API_KEY` in `.env.local` and in the deployment environment. Keep this
