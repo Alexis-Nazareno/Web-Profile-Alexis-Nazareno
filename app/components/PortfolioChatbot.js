@@ -105,7 +105,7 @@ export default function PortfolioChatbot({ mode = "admin" }) {
     if (isOpen) {
       endOfMessagesRef.current?.scrollIntoView({ behavior: "auto" });
     }
-  }, [isOpen]);
+  }, [isOpen, viewportMetrics?.height]);
 
   useEffect(() => {
     if (!isOpen || window.innerWidth >= 768) return undefined;
