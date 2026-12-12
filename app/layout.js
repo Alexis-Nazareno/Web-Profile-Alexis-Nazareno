@@ -50,6 +50,7 @@
 import "./globals.css";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import PublicPortfolioChatbot from "./components/PublicPortfolioChatbot";
 import { PortfolioProvider } from "./components/PortfolioProvider";
 
 export const metadata = {
@@ -65,6 +66,7 @@ export default function RootLayout({ children }) {
           <Navbar />
           <main className="flex-grow">{children}</main>
           <Footer />
+          <PublicPortfolioChatbot />
         </PortfolioProvider>
       </body>
     </html>
