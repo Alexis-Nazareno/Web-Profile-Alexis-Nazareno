@@ -27,6 +27,7 @@ import ManilaDateTimePicker from "../components/ManilaDateTimePicker";
 import RichTextEditor from "../components/RichTextEditor";
 import VantaBirdsBackground from "../components/VantaBirdsBackground";
 import BulkContentImport from "./BulkContentImport";
+import PortfolioChatbot from "../components/PortfolioChatbot";
 import {
   deleteContent,
   getHighlightPublishIssue,
@@ -2672,6 +2673,7 @@ export default function AdminPage() {
       )}
       </div>
       </section>
+      <PortfolioChatbot />
     </>
   );
 }

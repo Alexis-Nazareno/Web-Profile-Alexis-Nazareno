@@ -33,6 +33,22 @@ NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
 NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
 ```
 
+The admin dashboard includes a Gemini-powered floating chat assistant. To
+enable it, create a Gemini API key in Google AI Studio and set
+`GEMINI_API_KEY` in `.env.local` and in the deployment environment. Keep this
+key server-side; do not prefix it with `NEXT_PUBLIC_`. Gemini's free tier has
+usage limits and availability can change. The assistant is restricted to the
+configured Firebase admin account.
+
+The homepage also has a public portfolio assistant. It answers questions about
+published profile, experience, skills, projects, education, training,
+achievements, and related career or technology topics; unrelated questions are
+redirected. Public messages are limited to 900 characters, eight recent
+messages, five requests per minute, and
+30 per day per IP on each running server instance. The in-memory rate limit is
+best-effort and may reset or vary between serverless instances. Only published
+portfolio details are sent as context; unpublished admin drafts are not.
+
 The cloud name and unsigned preset name are not secrets. The app does not use
 or require a Cloudinary API secret or Firebase service account key.
 
