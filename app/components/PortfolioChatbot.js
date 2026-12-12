@@ -46,6 +46,7 @@ export default function PortfolioChatbot({ mode = "admin" }) {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [viewportMetrics, setViewportMetrics] = useState(null);
   const endOfMessagesRef = useRef(null);
   const inputRef = useRef(null);
   const portfolioContext = useMemo(
@@ -73,6 +74,30 @@ export default function PortfolioChatbot({ mode = "admin" }) {
   const suggestions = isPublic ? publicSuggestions : adminSuggestions;
 
   useEffect(() => {
+    const visualViewport = window.visualViewport;
+    const updateViewportMetrics = () => {
+      const height = visualViewport?.height ?? window.innerHeight;
+      const offsetTop = visualViewport?.offsetTop ?? 0;
+      setViewportMetrics((current) =>
+        current?.height === height && current?.offsetTop === offsetTop
+          ? current
+          : { height, offsetTop },
+      );
+    };
+
+    updateViewportMetrics();
+    visualViewport?.addEventListener("resize", updateViewportMetrics);
+    visualViewport?.addEventListener("scroll", updateViewportMetrics);
+    window.addEventListener("resize", updateViewportMetrics);
+
+    return () => {
+      visualViewport?.removeEventListener("resize", updateViewportMetrics);
+      visualViewport?.removeEventListener("scroll", updateViewportMetrics);
+      window.removeEventListener("resize", updateViewportMetrics);
+    };
+  }, []);
+
+  useEffect(() => {
     endOfMessagesRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
@@ -80,6 +105,16 @@ export default function PortfolioChatbot({ mode = "admin" }) {
     if (isOpen) {
       endOfMessagesRef.current?.scrollIntoView({ behavior: "auto" });
     }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || window.innerWidth >= 768) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -161,7 +196,15 @@ export default function PortfolioChatbot({ mode = "admin" }) {
           role="dialog"
           aria-modal="false"
           aria-label="Talk to Alexis's Assistant"
-          className={`${styles.chatPanel} relative flex h-[min(680px,calc(100dvh-7.5rem))] w-[min(440px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] border border-[#a5ded0] bg-white text-[#122126] shadow-[0_24px_70px_-20px_rgba(22,142,120,0.3),0_10px_28px_-18px_rgba(79,70,229,0.2)] dark:border-cyan-200/20 dark:bg-[#07121b] dark:text-[#e8f4fa] dark:shadow-[0_28px_90px_-24px_rgba(34,211,238,0.38)]`}
+          style={
+            viewportMetrics
+              ? {
+                  "--chat-viewport-height": `${viewportMetrics.height}px`,
+                  "--chat-viewport-top": `${viewportMetrics.offsetTop}px`,
+                }
+              : undefined
+          }
+          className={`${styles.chatPanel} fixed inset-x-0 top-[var(--chat-viewport-top,0px)] z-[100] flex h-[var(--chat-viewport-height,100dvh)] w-screen max-h-[var(--chat-viewport-height,100dvh)] flex-col overflow-hidden rounded-none border-0 bg-white text-[#122126] shadow-[0_24px_70px_-20px_rgba(22,142,120,0.3),0_10px_28px_-18px_rgba(79,70,229,0.2)] md:relative md:inset-auto md:z-auto md:h-[min(680px,calc(100dvh-7.5rem))] md:w-[min(440px,calc(100vw-2rem))] md:max-h-none md:rounded-[1.75rem] md:border md:border-[#a5ded0] dark:border-cyan-200/20 dark:bg-[#07121b] dark:text-[#e8f4fa] dark:shadow-[0_28px_90px_-24px_rgba(34,211,238,0.38)]`}
         >
           <header
             className={`${styles.chatHeader} relative overflow-hidden border-b border-[#dce9e3] px-4 py-3 sm:px-5 dark:border-cyan-200/10`}
@@ -337,7 +380,7 @@ export default function PortfolioChatbot({ mode = "admin" }) {
               </button>
             </div>
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[10px] text-[#71827d] dark:text-slate-500">
-              <span>
+              <span className="hidden md:inline">
                 <kbd className="rounded border border-[#d8e5df] bg-white px-1 py-0.5 font-sans text-[#64766f] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
                   Enter
                 </kbd>{" "}
@@ -367,7 +410,7 @@ export default function PortfolioChatbot({ mode = "admin" }) {
         }
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-        className={`${styles.launcher} group relative flex h-24 w-24 items-center justify-center rounded-full transition duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-cyan-200 motion-reduce:transform-none motion-reduce:transition-none`}
+        className={`${styles.launcher} group relative flex h-24 w-24 items-center justify-center rounded-full transition duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-cyan-200 motion-reduce:transform-none motion-reduce:transition-none ${isOpen ? "hidden md:flex" : ""}`}
       >
         <Image
           src="/images/chatbot.png"
