@@ -34,10 +34,12 @@ import {
   publishCvStarterContent,
   publishDraft,
   publishHighlightDrafts,
+  saveHomepageSelection,
   saveDraft,
   saveImportedDrafts,
   unpublishDraft,
 } from "../../lib/contentAdmin";
+import { getHomepageSelection } from "../../lib/homepageSelection.mjs";
 import {
   MAX_ABOUT_PHOTO_FILE_SIZE_BYTES,
   MAX_ABOUT_PHOTO_FILE_SIZE_MB,
@@ -1554,6 +1556,66 @@ export default function AdminPage() {
     );
   };
 
+  const toggleHomepageSelection = (section, itemId, selected) => {
+    const maximumSelection = section === "achievements" ? 6 : 3;
+    const sectionItems = items[section].filter(
+      (item) => item.status !== "unsaved",
+    );
+    const selectedIds = getHomepageSelection(
+      sectionItems.filter((item) => item.published),
+      maximumSelection,
+    ).map((item) => item.id);
+
+    if (selected) {
+      if (!selectedIds.includes(itemId)) selectedIds.push(itemId);
+    } else {
+      const selectedIndex = selectedIds.indexOf(itemId);
+      if (selectedIndex !== -1) selectedIds.splice(selectedIndex, 1);
+    }
+    if (selectedIds.length > maximumSelection) {
+      showActionError(
+        `You can show up to ${maximumSelection} items on the homepage.`,
+      );
+      return;
+    }
+
+    void runAction(
+      () =>
+        saveHomepageSelection(section, sectionItems, [...selectedIds]),
+      selected
+        ? "Item added to the homepage."
+        : "Item removed from the homepage.",
+    );
+  };
+
+  const reorderHomepageSelection = (section, itemId, position) => {
+    const maximumSelection = section === "achievements" ? 6 : 3;
+    const sectionItems = items[section].filter(
+      (item) => item.status !== "unsaved",
+    );
+    const selectedIds = getHomepageSelection(
+      sectionItems.filter((item) => item.published),
+      maximumSelection,
+    ).map((item) => item.id);
+    const currentIndex = selectedIds.indexOf(itemId);
+    if (
+      currentIndex === -1 ||
+      !Number.isInteger(position) ||
+      position < 1 ||
+      position > selectedIds.length
+    ) {
+      showActionError("Choose a valid position for a selected item.");
+      return;
+    }
+
+    selectedIds.splice(currentIndex, 1);
+    selectedIds.splice(position - 1, 0, itemId);
+    void runAction(
+      () => saveHomepageSelection(section, sectionItems, selectedIds),
+      "Homepage display order updated.",
+    );
+  };
+
   const publishItem = (section, item) => {
     if (!validateItem(section, item, { publishing: true })) return;
     const content = getItemForSave(section, item);
@@ -2629,6 +2691,12 @@ export default function AdminPage() {
               }
               onMoveImage={(item, index, direction) =>
                 shiftImage(section, item, index, direction)
+              }
+              onToggleHomepage={(id, selected) =>
+                toggleHomepageSelection(section, id, selected)
+              }
+              onReorderHomepage={(id, position) =>
+                reorderHomepageSelection(section, id, position)
               }
               onSave={(item) => saveItem(section, item)}
               onPublish={(item) => publishItem(section, item)}
@@ -4994,6 +5062,8 @@ function ContentItemsManager({
   onRemoveLogo,
   onRemoveDocument,
   onMoveImage,
+  onToggleHomepage,
+  onReorderHomepage,
   onSave,
   onPublish,
   onUnpublish,
@@ -5003,6 +5073,20 @@ function ContentItemsManager({
   const cardListRef = useRef(null);
   const editorRef = useRef(null);
   const editingItem = items.find((item) => item.id === editingId);
+  const supportsHomepageSelection = ["projects", "achievements"].includes(
+    section,
+  );
+  const maximumHomepageItems = section === "achievements" ? 6 : 3;
+  const publishedItems = supportsHomepageSelection
+    ? items.filter((item) => item.published)
+    : [];
+  const selectedHomepageItems = getHomepageSelection(
+    publishedItems,
+    maximumHomepageItems,
+  );
+  const selectedHomepageIds = new Set(
+    selectedHomepageItems.map((item) => item.id),
+  );
 
   useEffect(() => {
     if (!newItemId) return;
@@ -5038,6 +5122,18 @@ function ContentItemsManager({
 
   return (
     <div className="space-y-4">
+      {supportsHomepageSelection && (
+        <p className="text-sm text-[#65777a] dark:text-white/60">
+          Choose up to {maximumHomepageItems} published{" "}
+          {section === "projects"
+            ? "projects"
+            : "training and certification entries"}{" "}
+          to show on your homepage.{" "}
+          <span className="font-semibold text-[#126d5b] dark:text-[#83e6ce]">
+            {selectedHomepageIds.size}/{maximumHomepageItems} selected
+          </span>
+        </p>
+      )}
       <div
         ref={cardListRef}
         role="list"
@@ -5047,6 +5143,9 @@ function ContentItemsManager({
         {items.map((item) => {
           const preview = previewFor(item);
           const summary = summaryFor(item);
+          const homepagePosition = selectedHomepageItems.findIndex(
+            (selectedItem) => selectedItem.id === item.id,
+          );
           const itemLabel =
             section === "experience"
               ? "ROLE"
@@ -5091,6 +5190,45 @@ function ContentItemsManager({
                 <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65777a] dark:text-white/60">
                   {summary || "Add details to this item"}
                 </p>
+                {supportsHomepageSelection && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#526e6b] dark:text-white/70">
+                      <input
+                        type="checkbox"
+                        checked={selectedHomepageIds.has(item.id)}
+                        disabled={busy || !item.published}
+                        onChange={(event) =>
+                          onToggleHomepage(item.id, event.target.checked)
+                        }
+                        className="h-4 w-4 accent-[#168e78]"
+                      />
+                      See on homepage
+                    </label>
+                    {selectedHomepageIds.has(item.id) && (
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#526e6b] dark:text-white/70">
+                        <span>Position</span>
+                        <select
+                          aria-label={`Homepage position for ${item.title || itemLabel}`}
+                          value={homepagePosition + 1}
+                          disabled={busy}
+                          onChange={(event) =>
+                            onReorderHomepage(
+                              item.id,
+                              Number(event.target.value),
+                            )
+                          }
+                          className="rounded-md border border-[#cbd9d5] bg-white px-2 py-1 text-xs text-[#183037] dark:border-white/15 dark:bg-[#102127] dark:text-white"
+                        >
+                          {selectedHomepageItems.map((_, index) => (
+                            <option key={index + 1} value={index + 1}>
+                              #{index + 1}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button

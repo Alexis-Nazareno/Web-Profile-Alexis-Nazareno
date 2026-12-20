@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePortfolio } from "../components/PortfolioProvider";
 import CollectionHeader from "../components/CollectionHeader";
 import OrganizationFilters, { useOrganizationFilter } from "../components/OrganizationFilters";
@@ -17,11 +18,40 @@ const TRAINING_PER_PAGE = 6;
 
 function TrainingCard({ item }) {
   const [flipped, setFlipped] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(null);
   const frontButtonRef = useRef(null);
   const descriptionRef = useRef(null);
+  const previewTriggerRef = useRef(null);
+  const closePreviewButtonRef = useRef(null);
   const interactedRef = useRef(false);
   const descriptionId = useId();
   const images = Array.isArray(item.images) ? item.images : [];
+  const previewOpen = previewIndex !== null;
+
+  useEffect(() => {
+    if (!previewOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const closeOnKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setPreviewIndex(null);
+      } else if (event.key === "ArrowLeft") {
+        setPreviewIndex((current) => Math.max(0, current - 1));
+      } else if (event.key === "ArrowRight") {
+        setPreviewIndex((current) => Math.min(images.length - 1, current + 1));
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnKeyDown);
+    closePreviewButtonRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnKeyDown);
+      previewTriggerRef.current?.focus();
+    };
+  }, [images.length, previewOpen]);
 
   useLayoutEffect(() => {
     if (interactedRef.current) {
@@ -32,6 +62,11 @@ function TrainingCard({ item }) {
   function toggleCard() {
     interactedRef.current = true;
     setFlipped((current) => !current);
+  }
+
+  function openImagePreview(index, event) {
+    previewTriggerRef.current = event.currentTarget;
+    setPreviewIndex(index);
   }
 
   function handleBackClick(event) {
@@ -58,13 +93,25 @@ function TrainingCard({ item }) {
           {images.length > 0 ? (
             <div className={`grid aspect-[1.8/1] shrink-0 grid-cols-2 gap-1 overflow-hidden bg-[#e8f1ee] dark:bg-[#183037] ${images.length > 2 ? "grid-rows-2" : "grid-rows-1"}`}>
               {images.slice(0, 4).map((image, index) => (
-                <PortfolioImage
+                <button
                   key={image.publicId || image.id || image.url}
-                  url={image.url}
-                  alt={`${item.title}, image ${index + 1}`}
-                  objectFit="contain"
-                  className={`min-h-0 min-w-0 ${images.length === 1 ? "col-span-2" : images.length === 3 && index === 0 ? "row-span-2" : ""}`}
-                />
+                  type="button"
+                  aria-label={`View ${item.title}, image ${index + 1}, full size`}
+                  onClick={(event) => openImagePreview(index, event)}
+                  className={`group/image relative z-30 min-h-0 min-w-0 cursor-zoom-in overflow-hidden border-0 bg-transparent p-0 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#168e78] ${images.length === 1 ? "col-span-2" : images.length === 3 && index === 0 ? "row-span-2" : ""}`}
+                >
+                  <PortfolioImage
+                    url={image.url}
+                    alt={`${item.title}, image ${index + 1}`}
+                    objectFit="contain"
+                    className="h-full w-full transition-transform duration-300 group-hover/image:scale-[1.025] motion-reduce:transition-none"
+                  />
+                  <span className="pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-[#071917]/55 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover/image:opacity-100 motion-reduce:transition-none">
+                    <span className="mb-3 rounded-full border border-white/25 bg-[#071917]/75 px-3 py-1 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm">
+                      View full image
+                    </span>
+                  </span>
+                </button>
               ))}
             </div>
           ) : (
@@ -126,6 +173,50 @@ function TrainingCard({ item }) {
           </div>
         )}
       </div>
+      {previewIndex !== null &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Full-size image for ${item.title}`}
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-[#061214]/90 p-4 backdrop-blur-md sm:p-8"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setPreviewIndex(null);
+            }}
+          >
+            <div className="flex max-h-full w-full max-w-5xl flex-col gap-3">
+              <div className="flex items-center justify-between gap-4 text-white">
+                <p className="min-w-0 truncate text-sm font-medium sm:text-base">
+                  {item.title}
+                  <span aria-live="polite" className="ml-2 text-white/60">
+                    Image {previewIndex + 1} of {images.length}
+                  </span>
+                </p>
+                <button
+                  ref={closePreviewButtonRef}
+                  type="button"
+                  aria-label="Close full-size image"
+                  onClick={() => setPreviewIndex(null)}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-xl text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-5 w-5">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+                  </svg>
+                </button>
+              </div>
+              <div className="relative h-[min(78vh,850px)] w-full overflow-hidden rounded-xl border border-white/15 bg-black/20 shadow-2xl">
+                <PortfolioImage
+                  url={images[previewIndex].url}
+                  alt={`${item.title}, image ${previewIndex + 1}, full size`}
+                  objectFit="contain"
+                  transparent
+                  className="h-full w-full"
+                />
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </article>
   );
 }

@@ -19,6 +19,7 @@ import {
 import {
   readHighlightPreview,
 } from "../lib/highlightPreview.mjs";
+import { getHomepageSelection } from "../lib/homepageSelection.mjs";
 
 const EXPERIENCE_PAGE_SIZE = 3;
 
@@ -194,6 +195,8 @@ export default function HomePage() {
     .toUpperCase();
   const location = about.location || contact.location || "Manila, Philippines";
   const heroSummary = getHeroSummary(home.headline);
+  const homepageProjects = getHomepageSelection(projects, 3);
+  const homepageAchievements = getHomepageSelection(achievements, 6);
   const visibleHighlights = highlights
     .filter(
       (item) =>
@@ -229,7 +232,11 @@ export default function HomePage() {
               "Discover the gatherings, experiences, and special occasions worth remembering.",
           };
   const statistics = [
-    { value: projects.length, label: "Selected projects", href: "/projects" },
+    {
+      value: projects.length,
+      label: "All projects",
+      href: "/projects",
+    },
     { value: experience.length, label: "Work experiences", href: "/about" },
     {
       value: achievements.length,
@@ -373,7 +380,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {projects.length > 0 && (
+      {homepageProjects.length > 0 && (
         <section className="bg-[#edf4f1] py-20 dark:bg-[#0d1d23] md:py-28">
           <div className="mx-auto max-w-6xl px-5 md:px-8">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
@@ -393,7 +400,7 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {projects.slice(0, 3).map((project) => (
+              {homepageProjects.map((project) => (
                 <PortfolioCard key={project.id} item={project} showcase />
               ))}
             </div>
@@ -535,7 +542,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {achievements.length > 0 && (
+      {homepageAchievements.length > 0 && (
         <section className="bg-white py-20 dark:bg-[#0d1d23] md:py-28">
           <div className="mx-auto max-w-6xl px-5 md:px-8">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
@@ -555,13 +562,14 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {achievements.slice(0, 3).map((achievement) => (
+              {homepageAchievements.map((achievement) => (
                 <PortfolioCard
                   key={achievement.id}
                   item={achievement}
                   kind="achievement"
                   centerTitle
                   centerMetadata
+                  showDescription={false}
                 />
               ))}
             </div>
