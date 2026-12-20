@@ -401,7 +401,12 @@ export default function HomePage() {
             </div>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {homepageProjects.map((project) => (
-                <PortfolioCard key={project.id} item={project} showcase />
+                <PortfolioCard
+                  key={project.id}
+                  item={project}
+                  showcase
+                  centerTitle
+                />
               ))}
             </div>
           </div>
