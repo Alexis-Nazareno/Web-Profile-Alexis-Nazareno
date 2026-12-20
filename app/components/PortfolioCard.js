@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import PortfolioImage from "./PortfolioImage";
 import RichTextContent from "./RichTextContent";
@@ -13,12 +13,22 @@ export default function PortfolioCard({
   centerTitle = false,
   centerMetadata = false,
   showDescription = true,
+  titleAs = "h2",
+  flipDescription = false,
 }) {
   const images = item.images || [];
   const visibleImages = images.slice(0, 3);
   const isProject = kind === "project";
   const compactShowcase = showcase && isProject;
   const canPreviewImages = compactShowcase || kind === "achievement";
+  const CardTitle = titleAs === "h3" ? "h3" : "h2";
+  const canFlipDescription =
+    flipDescription && showDescription && Boolean(item.description);
+  const [descriptionFlipped, setDescriptionFlipped] = useState(false);
+  const frontButtonRef = useRef(null);
+  const descriptionRef = useRef(null);
+  const interactedRef = useRef(false);
+  const descriptionId = useId();
   const [previewImage, setPreviewImage] = useState(null);
   const previewTriggerRef = useRef(null);
   const closePreviewButtonRef = useRef(null);
@@ -42,16 +52,53 @@ export default function PortfolioCard({
     };
   }, [previewImage]);
 
+  useLayoutEffect(() => {
+    if (!canFlipDescription || !interactedRef.current) return;
+    (descriptionFlipped ? descriptionRef : frontButtonRef).current?.focus();
+  }, [canFlipDescription, descriptionFlipped]);
+
   const openImagePreview = (image, index, event) => {
     previewTriggerRef.current = event.currentTarget;
     setPreviewImage({ image, index });
   };
 
+  const toggleDescription = () => {
+    interactedRef.current = true;
+    setDescriptionFlipped((current) => !current);
+  };
+
+  const handleBackClick = (event) => {
+    if (event.target.closest("a, button, input, select, textarea")) return;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return;
+    const scrollArea = descriptionRef.current;
+    if (scrollArea) {
+      const scrollbarWidth = scrollArea.offsetWidth - scrollArea.clientWidth;
+      const rect = scrollArea.getBoundingClientRect();
+      if (scrollbarWidth > 0 && event.clientX >= rect.right - scrollbarWidth && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) return;
+    }
+    toggleDescription();
+  };
+
   return (
     <article
       id={isProject && item.id != null ? searchAnchorId("Project", item.id) : undefined}
-      className={`scroll-mt-24 group overflow-hidden rounded-[1.4rem] border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition duration-300 hover:-translate-y-1 hover:border-[#65c9a9] hover:shadow-[0_18px_42px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 dark:hover:shadow-[0_18px_42px_rgba(0,0,0,0.25)] ${!isProject ? "training-card-shine" : ""} ${showcase && isProject ? "project-showcase-card" : ""}`}
+      className={
+        canFlipDescription
+          ? `scroll-mt-24 training-flip-card min-w-0 ${descriptionFlipped ? "is-flipped" : ""}`
+          : `scroll-mt-24 group overflow-hidden rounded-[1.4rem] border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition duration-300 hover:-translate-y-1 hover:border-[#65c9a9] hover:shadow-[0_18px_42px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60 dark:hover:shadow-[0_18px_42px_rgba(0,0,0,0.25)] ${!isProject ? "training-card-shine" : ""} ${showcase && isProject ? "project-showcase-card" : ""}`
+      }
     >
+      <div className={canFlipDescription ? "training-flip-inner" : "contents"}>
+        <div
+          aria-hidden={canFlipDescription ? descriptionFlipped : undefined}
+          inert={canFlipDescription ? descriptionFlipped : undefined}
+          className={
+            canFlipDescription
+              ? "training-flip-front training-card-shimmer group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[1.4rem] border border-[#9bdcc8] bg-gradient-to-br from-[#f7fffc] via-white to-[#eaf8f2] shadow-[0_12px_30px_rgba(16,54,48,0.06)] transition-[border-color,box-shadow] duration-300 hover:border-[#65c9a9] hover:shadow-[0_18px_40px_rgba(16,54,48,0.12)] dark:border-[#2d705f] dark:from-[#123a31] dark:via-[#102127] dark:to-[#0d2024] dark:hover:border-[#4ed8b6]/60"
+              : "contents"
+          }
+        >
       {images.length > 0 ? (
         <div className={`grid ${compactShowcase ? "aspect-[2/1] rounded-t-[1.3rem]" : "aspect-[1.8/1]"} grid-cols-2 gap-1 overflow-hidden bg-[#e8f1ee] dark:bg-[#183037] ${!isProject && images.length > 2 ? "grid-rows-2" : ""}`}>
           {visibleImages.map((image, index) =>
@@ -143,7 +190,9 @@ export default function PortfolioCard({
 
       <div
         className={
-          compactShowcase
+          canFlipDescription
+            ? "flex flex-1 flex-col px-6 pb-6 pt-4 sm:px-7 sm:pb-7 sm:pt-5"
+            : compactShowcase
             ? "flex flex-1 flex-col p-5 sm:p-6"
             : "p-6 sm:p-7"
         }
@@ -206,16 +255,18 @@ export default function PortfolioCard({
             </div>
           )
         )}
-        <h2
+        <CardTitle
           className={`font-semibold tracking-tight text-[#122126] transition group-hover:text-[#168e78] ${
             compactShowcase
               ? "line-clamp-2 min-h-12 text-lg leading-6"
-              : "text-xl"
+              : canFlipDescription
+                ? "line-clamp-2 min-h-14 text-xl leading-7"
+                : "text-xl"
           } ${centerTitle ? "text-center" : ""} dark:text-white dark:group-hover:text-[#5be0bf]`}
         >
           {item.title}
-        </h2>
-        {showDescription && item.description && (
+        </CardTitle>
+        {showDescription && item.description && !canFlipDescription && (
           <RichTextContent
             content={item.description}
             className={`mt-3 whitespace-pre-wrap text-sm leading-6 text-[#66777b] dark:text-white/65 ${
@@ -237,12 +288,35 @@ export default function PortfolioCard({
             ))}
           </ul>
         )}
-        {isProject && (item.liveUrl || item.sourceUrl) && (
+        {canFlipDescription && (
+          <>
+            <div aria-hidden="true" className="mt-auto pt-6">
+              <span className="inline-flex items-center gap-2 border-b border-[#a5d9cd] pb-1 text-sm font-semibold text-[#168e78] transition-colors group-hover:border-[#168e78] dark:border-[#3c7869] dark:text-[#5be0bf] dark:group-hover:border-[#5be0bf]">
+                View description
+                <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+                  <path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </div>
+            <button
+              ref={frontButtonRef}
+              type="button"
+              onClick={toggleDescription}
+              aria-label={`View description for ${item.title}`}
+              aria-expanded={descriptionFlipped}
+              aria-controls={descriptionId}
+              className="absolute inset-0 z-20 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#168e78]"
+            />
+          </>
+        )}
+        {isProject && (item.liveUrl || item.sourceUrl || canFlipDescription) && (
           <div
             className={
               compactShowcase
                 ? "mt-auto flex flex-wrap items-center justify-center gap-2 border-t border-[#e7eeeb] pt-4 dark:border-white/10"
-                : "mt-6 flex flex-wrap gap-5 border-t border-[#e7eeeb] pt-4 text-sm font-semibold dark:border-white/10"
+                : canFlipDescription
+                  ? "mt-6 flex min-h-20 flex-wrap items-center justify-center gap-5 border-t border-[#e7eeeb] pt-4 text-sm font-semibold dark:border-white/10"
+                : "mt-6 flex flex-wrap justify-center gap-5 border-t border-[#e7eeeb] pt-4 text-sm font-semibold dark:border-white/10"
             }
           >
             {item.liveUrl && (
@@ -250,13 +324,12 @@ export default function PortfolioCard({
                 href={item.liveUrl}
                 target="_blank"
                 rel="noreferrer"
-                className={
-                  compactShowcase
+                className={`${compactShowcase
                     ? "group/live inline-flex min-h-10 items-center gap-2 rounded-full border border-[#9bdcc8] bg-white/60 py-1.5 pl-4 pr-2 text-sm font-semibold text-[#126d5b] transition duration-300 hover:-translate-y-0.5 hover:border-[#168e78] hover:bg-[#eaf7f1] hover:shadow-[0_5px_14px_rgba(22,142,120,0.12)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] motion-reduce:transition-none dark:border-[#2d705f] dark:bg-white/[0.035] dark:text-[#83ddc7] dark:hover:border-[#4ed8b6] dark:hover:bg-[#123a31] dark:hover:shadow-[0_5px_14px_rgba(78,216,182,0.1)] dark:focus-visible:outline-[#5be0bf]"
-                    : "inline-flex items-center gap-1.5 text-[#168e78] hover:text-[#0e5e50] dark:text-[#5be0bf] dark:hover:text-white"
-                }
+                    : "group/live inline-flex min-h-10 items-center gap-2 rounded-full border border-[#9bdcc8] bg-white/70 py-1.5 pl-4 pr-2 text-sm font-semibold text-[#126d5b] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#168e78] hover:bg-[#eaf7f1] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] motion-reduce:transition-none dark:border-[#2d705f] dark:bg-white/[0.035] dark:text-[#83ddc7] dark:hover:border-[#4ed8b6] dark:hover:bg-[#123a31] dark:focus-visible:outline-[#5be0bf]"
+                } ${canFlipDescription ? "relative z-30" : ""}`}
               >
-                <span>{compactShowcase ? "Visit live project" : "Live project"}</span>
+                <span>Visit live project</span>
                 {compactShowcase ? (
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#eaf7f1] text-[#168e78] transition duration-300 group-hover/live:translate-x-1 group-hover/live:bg-[#168e78] group-hover/live:text-white dark:bg-[#123a31] dark:text-[#83ddc7] dark:group-hover/live:bg-[#4ed8b6] dark:group-hover/live:text-[#062822]">
                     <svg
@@ -275,7 +348,22 @@ export default function PortfolioCard({
                     </svg>
                   </span>
                 ) : (
-                  <span aria-hidden="true">↗</span>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#eaf7f1] text-[#168e78] transition-colors group-hover/live:bg-[#168e78] group-hover/live:text-white dark:bg-[#123a31] dark:text-[#83ddc7] dark:group-hover/live:bg-[#4ed8b6] dark:group-hover/live:text-[#062822]">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      className="h-4 w-4"
+                    >
+                      <path
+                        d="M11 4h5v5m0-5-7 7m5-2v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.6"
+                      />
+                    </svg>
+                  </span>
                 )}
               </a>
             )}
@@ -284,17 +372,50 @@ export default function PortfolioCard({
                 href={item.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className={
-                  compactShowcase
+                className={`${compactShowcase
                     ? "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#c5e3d8] px-3.5 py-1.5 text-sm font-medium text-[#526e6b] transition duration-200 hover:-translate-y-0.5 hover:border-[#65c9a9] hover:bg-[#eaf7f1] hover:text-[#126d5b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168e78] motion-reduce:transition-none dark:border-[#346456] dark:text-white/65 dark:hover:border-[#4ed8b6] dark:hover:bg-[#123a31] dark:hover:text-[#83ddc7] dark:focus-visible:outline-[#5be0bf]"
                     : "inline-flex items-center gap-1.5 text-[#65777a] hover:text-[#168e78] dark:text-white/65 dark:hover:text-[#5be0bf]"
-                }
+                } ${canFlipDescription ? "relative z-30" : ""}`}
               >
                 Source code <span aria-hidden="true">↗</span>
               </a>
             )}
           </div>
         )}
+      </div>
+      </div>
+      {canFlipDescription && (
+        <div
+          id={descriptionId}
+          aria-hidden={!descriptionFlipped}
+          inert={!descriptionFlipped}
+          onClick={handleBackClick}
+          className="training-flip-back training-card-shimmer absolute inset-0 flex cursor-pointer flex-col overflow-hidden rounded-[1.4rem] border border-[#9bdcc8] bg-[#f3fbf7] p-6 shadow-[0_12px_30px_rgba(16,54,48,0.06)] sm:p-7 dark:border-[#2d705f] dark:bg-[#102a27]"
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#4bc9a4] via-[#a5e5ce] to-transparent" />
+          <div
+            ref={descriptionRef}
+            tabIndex={0}
+            role="region"
+            aria-label={`Description for ${item.title}. Press Enter or Escape to return to the project.`}
+            onKeyDown={(event) => {
+              if (event.target === event.currentTarget && (event.key === "Enter" || event.key === "Escape")) {
+                event.preventDefault();
+                toggleDescription();
+              }
+            }}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#168e78] dark:text-[#5be0bf]">
+              Project description
+            </p>
+            <RichTextContent
+              content={item.description}
+              className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[#526d67] dark:text-white/75"
+            />
+          </div>
+        </div>
+      )}
       </div>
       {previewImage &&
         createPortal(

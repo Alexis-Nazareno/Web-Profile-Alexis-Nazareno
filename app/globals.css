@@ -926,7 +926,8 @@ html.dark .admin-birds-backdrop {
   position: relative;
 }
 
-.training-card-shine::after {
+.training-card-shine::after,
+.training-card-shimmer::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -942,7 +943,8 @@ html.dark .admin-birds-backdrop {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .training-card-shine::after {
+  .training-card-shine::after,
+  .training-card-shimmer::after {
     animation: training-card-shimmer 3.6s ease-in-out infinite;
   }
 
